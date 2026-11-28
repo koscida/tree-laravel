@@ -123,7 +123,7 @@ class FileImportController extends Controller
         foreach ($matches as $spelling => $match) {
             $surnameCandidates[] = [
                 'surname' => $spelling,
-                'row_count' => count($match['row_numbers']),
+                'reference_count' => count($match['cells']),
                 'connection_count' => $connectionCounts[$spelling] ?? 0,
             ];
         }
@@ -135,7 +135,12 @@ class FileImportController extends Controller
             ->select('surnames.id', 'surnames.surname', 'surnames.canonical_surname_id')
             ->distinct()
             ->orderBy('surnames.surname')
-            ->get();
+            ->get()
+            ->map(function (Surname $surname) use ($connectionCounts): Surname {
+                $surname->setAttribute('connection_count', $connectionCounts[$surname->surname] ?? 0);
+
+                return $surname;
+            });
 
         return view('file_imports.surnames', [
             'file' => $file,
@@ -293,10 +298,9 @@ class FileImportController extends Controller
             ->join('surnames', 'surnames.id', '=', 'file_connections.surname_id')
             ->join('file_rows', 'file_rows.id', '=', 'file_connections.file_row_id')
             ->where('file_rows.file_upload_id', $file->id)
-            ->selectRaw('surnames.surname, COUNT(*) as connection_count')
-            ->groupBy('surnames.surname')
-            ->pluck('connection_count', 'surname')
-            ->map(fn ($count): int => (int) $count)
+            ->select('surnames.surname')
+            ->get()
+            ->countBy('surname')
             ->all();
     }
 

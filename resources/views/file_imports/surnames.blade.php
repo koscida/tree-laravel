@@ -37,21 +37,45 @@
                         @if ($surnameCandidates === [])
                             <p class="text-secondary fst-italic mb-0">No surnames were found in the mapped child and parent name columns.</p>
                         @else
-                            <div class="table-responsive">
-                                <table class="table table-striped align-middle">
-                                    <thead>
+                            <div class="d-flex align-items-center gap-3 mb-3">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="hide-done-surnames" value="1">
+                                    <label class="form-check-label" for="hide-done-surnames">Hide Done</label>
+                                </div>
+
+                                <input type="search" class="form-control" style="max-width: 18rem;" id="surname-search"
+                                       placeholder="Search surnames" aria-label="Search surnames">
+                            </div>
+
+                            <div class="table-responsive flex-grow-1" style="height: 500px; min-width: 0; overflow: auto;">
+                                <table class="table table-striped align-middle js-sortable-table" id="surname-candidates-table">
+                                    <thead style="position: sticky; top: 0; z-index: 3;">
                                         <tr>
-                                            <th scope="col">Surname</th>
-                                            <th scope="col">Rows</th>
-                                            <th scope="col">Connections</th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="surname" data-sort-type="text">
+                                                    Surname <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="references" data-sort-type="number">
+                                                    References <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="connections" data-sort-type="number">
+                                                    Connections <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
                                             <th scope="col">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($surnameCandidates as $candidate)
-                                            <tr>
+                                            <tr data-surname="{{ $candidate['surname'] }}"
+                                                data-references="{{ $candidate['reference_count'] }}"
+                                                data-connections="{{ $candidate['connection_count'] }}">
                                                 <td>{{ $candidate['surname'] }}</td>
-                                                <td>{{ $candidate['row_count'] }}</td>
+                                                <td>{{ $candidate['reference_count'] }}</td>
                                                 <td>{{ $candidate['connection_count'] }}</td>
                                                 <td>
                                                     <div class="d-flex flex-column gap-2">
@@ -70,7 +94,7 @@
                                                                 <input type="number" name="canonical_id" class="form-control"
                                                                        placeholder="Canonical id" aria-label="Canonical id"
                                                                        value="{{ old('canonical_id') }}">
-                                                                <button type="submit" class="btn btn-sm btn-outline-primary">Import as alternative spelling</button>
+                                                                <button type="submit" class="btn btn-sm btn-outline-primary">Import as alt</button>
                                                             </div>
                                                             @error('canonical_id')
                                                                 <div class="invalid-feedback d-block">{{ $message }}</div>
@@ -96,20 +120,46 @@
                         @if ($importedSurnames->isEmpty())
                             <p class="text-secondary fst-italic mb-0">No surnames have been imported for this file.</p>
                         @else
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" role="switch" id="hide-non-canonical-surnames" value="1">
+                                <label class="form-check-label" for="hide-non-canonical-surnames">Hide non-canonical</label>
+                            </div>
+
                             <div class="table-responsive">
-                                <table class="table table-striped align-middle">
+                                <table class="table table-striped align-middle js-sortable-table" id="imported-surnames-table">
                                     <thead>
                                         <tr>
-                                            <th scope="col">Id</th>
-                                            <th scope="col">Surname</th>
-                                            <th scope="col">Canonical Id</th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="id" data-sort-type="number">
+                                                    Id <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="surname" data-sort-type="text">
+                                                    Surname <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="connections" data-sort-type="number">
+                                                    Connections <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="canonical-id" data-sort-type="number">
+                                                    Canonical Id <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($importedSurnames as $surname)
-                                            <tr>
+                                            <tr data-id="{{ $surname->id }}"
+                                                data-surname="{{ $surname->surname }}"
+                                                data-connections="{{ $surname->connection_count }}"
+                                                data-canonical-id="{{ $surname->canonical_surname_id ?? '' }}">
                                                 <td>{{ $surname->id }}</td>
                                                 <td>{{ $surname->surname }}</td>
+                                                <td>{{ $surname->connection_count }}</td>
                                                 <td>{{ $surname->canonical_surname_id ?? '—' }}</td>
                                             </tr>
                                         @endforeach
@@ -122,4 +172,199 @@
             </div>
         </div>
     </div>
+
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const cookieName = 'tree-filters-file-imports-{{ $file->id }}-surnames';
+                const cookieMaxAge = 30 * 24 * 60 * 60;
+                const candidateTable = document.getElementById('surname-candidates-table');
+                const importedTable = document.getElementById('imported-surnames-table');
+                const searchInput = document.getElementById('surname-search');
+                const hideDoneToggle = document.getElementById('hide-done-surnames');
+                const hideNonCanonicalToggle = document.getElementById('hide-non-canonical-surnames');
+
+                const compareValues = (left, right, type, direction) => {
+                    let result;
+
+                    if (type === 'number') {
+                        const leftNumber = left === '' ? Number.NEGATIVE_INFINITY : Number(left);
+                        const rightNumber = right === '' ? Number.NEGATIVE_INFINITY : Number(right);
+                        result = leftNumber - rightNumber;
+                    } else {
+                        result = String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' });
+                    }
+
+                    return direction === 'asc' ? result : -result;
+                };
+
+                const readCookie = () => {
+                    const prefix = cookieName + '=';
+                    const entry = document.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(prefix));
+
+                    if (!entry) {
+                        return {};
+                    }
+
+                    try {
+                        const state = JSON.parse(decodeURIComponent(entry.slice(prefix.length)));
+
+                        return state !== null && typeof state === 'object' && !Array.isArray(state) ? state : {};
+                    } catch (error) {
+                        return {};
+                    }
+                };
+
+                const sortState = (table) => {
+                    if (!table) {
+                        return null;
+                    }
+
+                    const header = table.querySelector('th[aria-sort="ascending"], th[aria-sort="descending"]');
+                    const button = header ? header.querySelector('.js-sort-button') : null;
+
+                    if (!button) {
+                        return null;
+                    }
+
+                    return {
+                        key: button.dataset.sortKey,
+                        direction: header.getAttribute('aria-sort') === 'ascending' ? 'asc' : 'desc',
+                    };
+                };
+
+                const saveState = () => {
+                    const state = {
+                        search: searchInput ? searchInput.value : '',
+                        hideDone: hideDoneToggle ? hideDoneToggle.checked : false,
+                        hideNonCanonical: hideNonCanonicalToggle ? hideNonCanonicalToggle.checked : false,
+                        candidateSort: sortState(candidateTable),
+                        importedSort: sortState(importedTable),
+                    };
+
+                    document.cookie = cookieName + '=' + encodeURIComponent(JSON.stringify(state)) + '; path=/; max-age=' + cookieMaxAge;
+                };
+
+                const applySort = (table, key, direction) => {
+                    if (!table || !['asc', 'desc'].includes(direction)) {
+                        return;
+                    }
+
+                    const button = Array.from(table.querySelectorAll('.js-sort-button'))
+                        .find((candidate) => candidate.dataset.sortKey === key);
+
+                    if (!button) {
+                        return;
+                    }
+
+                    table.querySelectorAll('th[aria-sort]').forEach((header) => {
+                        header.setAttribute('aria-sort', 'none');
+                        const indicator = header.querySelector('.js-sort-indicator');
+                        if (indicator) {
+                            indicator.textContent = '';
+                        }
+                    });
+
+                    const header = button.closest('th');
+                    header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending');
+                    const indicator = header.querySelector('.js-sort-indicator');
+                    if (indicator) {
+                        indicator.textContent = direction === 'asc' ? '↑' : '↓';
+                    }
+
+                    const datasetKey = key.replace(/-([a-z])/g, (_, char) => char.toUpperCase());
+                    const rows = Array.from(table.querySelectorAll('tbody tr'));
+                    rows.sort((leftRow, rightRow) => compareValues(
+                        leftRow.dataset[datasetKey],
+                        rightRow.dataset[datasetKey],
+                        button.dataset.sortType || 'text',
+                        direction
+                    ));
+                    rows.forEach((row) => table.querySelector('tbody').appendChild(row));
+                };
+
+                const applyVisibility = () => {
+                    if (candidateTable) {
+                        const search = (searchInput ? searchInput.value : '').trim().toLocaleLowerCase();
+                        const hideDone = hideDoneToggle ? hideDoneToggle.checked : false;
+
+                        candidateTable.querySelectorAll('tbody tr').forEach((row) => {
+                            const matchesSearch = (row.dataset.surname || '').toLocaleLowerCase().includes(search);
+                            const isDone = Number(row.dataset.references) === Number(row.dataset.connections);
+
+                            row.classList.toggle('d-none', !matchesSearch || (hideDone && isDone));
+                        });
+                    }
+
+                    if (importedTable && hideNonCanonicalToggle) {
+                        importedTable.querySelectorAll('tbody tr').forEach((row) => {
+                            row.classList.toggle('d-none', hideNonCanonicalToggle.checked && row.dataset.canonicalId !== '');
+                        });
+                    }
+                };
+
+                [candidateTable, importedTable].forEach((table) => {
+                    if (!table) {
+                        return;
+                    }
+
+                    table.querySelectorAll('.js-sort-button').forEach((button) => {
+                        button.addEventListener('click', () => {
+                            const header = button.closest('th');
+                            const direction = header.getAttribute('aria-sort') === 'ascending' ? 'desc' : 'asc';
+
+                            applySort(table, button.dataset.sortKey, direction);
+                            applyVisibility();
+                            saveState();
+                        });
+                    });
+                });
+
+                if (searchInput) {
+                    searchInput.addEventListener('change', () => {
+                        applyVisibility();
+                        saveState();
+                    });
+                }
+
+                if (hideDoneToggle) {
+                    hideDoneToggle.addEventListener('change', () => {
+                        applyVisibility();
+                        saveState();
+                    });
+                }
+
+                if (hideNonCanonicalToggle) {
+                    hideNonCanonicalToggle.addEventListener('change', () => {
+                        applyVisibility();
+                        saveState();
+                    });
+                }
+
+                const state = readCookie();
+
+                if (searchInput && typeof state.search === 'string') {
+                    searchInput.value = state.search;
+                }
+
+                if (hideDoneToggle) {
+                    hideDoneToggle.checked = state.hideDone === true;
+                }
+
+                if (hideNonCanonicalToggle) {
+                    hideNonCanonicalToggle.checked = state.hideNonCanonical === true;
+                }
+
+                [['candidateSort', candidateTable], ['importedSort', importedTable]].forEach(([key, table]) => {
+                    const savedSort = state[key];
+
+                    if (savedSort && typeof savedSort.key === 'string') {
+                        applySort(table, savedSort.key, savedSort.direction);
+                    }
+                });
+
+                applyVisibility();
+            });
+        </script>
+    @endpush
 @endsection
