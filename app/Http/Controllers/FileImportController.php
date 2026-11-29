@@ -117,6 +117,7 @@ class FileImportController extends Controller
         $mappings = $this->surnameMappings($file);
         $matches = $this->surnameMatches($file, $mappings);
         $connectionCounts = $this->connectionCountsBySurname($file);
+        $connectionByCannonicalIdCounts = $this->connectionCountsByCannonicalId($file);
 
         $surnameCandidates = [];
 
@@ -136,8 +137,15 @@ class FileImportController extends Controller
             ->distinct()
             ->orderBy('surnames.surname')
             ->get()
-            ->map(function (Surname $surname) use ($connectionCounts): Surname {
-                $surname->setAttribute('connection_count', $connectionCounts[$surname->surname] ?? 0);
+            ->map(function (Surname $surname) use ($connectionCounts, $connectionByCannonicalIdCounts): Surname {
+                $connectionCount = $connectionCounts[$surname->surname] ?? 0;
+                $surname->setAttribute('connection_count', $connectionCount);
+
+                $altConnectionCount = empty($surname->canonical_surname_id) ? $connectionByCannonicalIdCounts[$surname->id] ?? 0 : 0;
+                $surname->setAttribute('alt_connection_count', $altConnectionCount);
+
+                $totalConnectionCount = empty($surname->canonical_surname_id) ? ($connectionCount + $altConnectionCount) : 0;
+                $surname->setAttribute('total_connection_count', $totalConnectionCount);
 
                 return $surname;
             });
@@ -158,9 +166,11 @@ class FileImportController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'action' => ['required', 'in:surname,alternative'],
-            'surname' => ['required', 'string', 'max:255'],
-            'canonical_id' => ['required_if:action,alternative', 'nullable', 'integer', 'exists:surnames,id'],
+            'action' => ['required', 'in:surname,alternative,bulk_surnames,bulk_alternatives'],
+            'surname' => ['required_if:action,surname,alternative', 'string', 'max:255'],
+            'surnames' => ['required_if:action,bulk_surnames,bulk_alternatives', 'array', 'min:1'],
+            'surnames.*' => ['required', 'string', 'max:255'],
+            'canonical_id' => ['required_if:action,alternative,bulk_alternatives', 'nullable', 'integer', 'exists:surnames,id'],
         ]);
 
         if ($validator->fails()) {
@@ -170,17 +180,22 @@ class FileImportController extends Controller
         }
 
         $validated = $validator->validated();
-        $spelling = trim($validated['surname']);
         $matches = $this->surnameMatches($file, $this->surnameMappings($file));
+        $isBulk = in_array($validated['action'], ['bulk_surnames', 'bulk_alternatives'], true);
+        $spellings = $isBulk
+            ? array_map(fn (string $spelling): string => trim($spelling), $validated['surnames'])
+            : [trim($validated['surname'])];
 
-        if (! isset($matches[$spelling])) {
-            return redirect()->route('file_imports.surnames', $file)
-                ->with('error', "The surname {$spelling} was not found in the file data.");
+        foreach ($spellings as $spelling) {
+            if (! isset($matches[$spelling])) {
+                return redirect()->route('file_imports.surnames', $file)
+                    ->with('error', "The surname {$spelling} was not found in the file data.");
+            }
         }
 
         $canonical = null;
 
-        if ($validated['action'] === 'alternative') {
+        if (in_array($validated['action'], ['alternative', 'bulk_alternatives'], true)) {
             $canonical = Surname::find((int) $validated['canonical_id']);
 
             if ($canonical === null || $canonical->canonical_surname_id !== null) {
@@ -188,12 +203,52 @@ class FileImportController extends Controller
                     ->withErrors(['canonical_id' => 'The canonical surname id must match a canonical surname.']);
             }
 
-            if ($canonical->surname === $spelling) {
-                return redirect()->route('file_imports.surnames', $file)
-                    ->withErrors(['canonical_id' => 'A surname cannot be an alternative spelling of itself.']);
+            foreach ($spellings as $spelling) {
+                if ($canonical->surname === $spelling) {
+                    return redirect()->route('file_imports.surnames', $file)
+                        ->withErrors(['canonical_id' => 'A surname cannot be an alternative spelling of itself.']);
+                }
+
+                $existing = Surname::where('surname', $spelling)->first();
+
+                if ($existing === null) {
+                    continue;
+                }
+
+                if ($existing->canonical_surname_id === null) {
+                    return redirect()->route('file_imports.surnames', $file)
+                        ->withErrors(['canonical_id' => 'This surname is already an exact spelling and cannot be imported as an alternative.']);
+                }
+
+                if ($existing->canonical_surname_id !== $canonical->id) {
+                    return redirect()->route('file_imports.surnames', $file)
+                        ->withErrors(['canonical_id' => 'This surname is already an alternative spelling of another surname.']);
+                }
             }
         }
 
+        $newConnections = 0;
+
+        DB::transaction(function () use ($matches, $spellings, $canonical, &$newConnections): void {
+            foreach ($spellings as $spelling) {
+                $newConnections += $this->importSurname($matches[$spelling], $spelling, $canonical);
+            }
+        });
+
+        if ($isBulk) {
+            return redirect()->route('file_imports.surnames', $file)
+                ->with('status', 'Imported '.count($spellings).' surnames with '.$newConnections.' new connections.');
+        }
+
+        return redirect()->route('file_imports.surnames', $file)
+            ->with('status', "Imported surname {$spellings[0]} with {$newConnections} new connections.");
+    }
+
+    /**
+     * @param  array{row_numbers: array<int, int>, cells: list<array{file_row_id: int, file_mapping_id: int, row_number: int}>}  $match
+     */
+    private function importSurname(array $match, string $spelling, ?Surname $canonical): int
+    {
         $surname = Surname::where('surname', $spelling)->first();
 
         if ($surname === null) {
@@ -201,37 +256,24 @@ class FileImportController extends Controller
                 'surname' => $spelling,
                 'canonical_surname_id' => $canonical?->id,
             ]);
-        } elseif ($canonical !== null) {
-            if ($surname->canonical_surname_id === null) {
-                return redirect()->route('file_imports.surnames', $file)
-                    ->withErrors(['canonical_id' => 'This surname is already an exact spelling and cannot be imported as an alternative.']);
-            }
-
-            if ($surname->canonical_surname_id !== $canonical->id) {
-                return redirect()->route('file_imports.surnames', $file)
-                    ->withErrors(['canonical_id' => 'This surname is already an alternative spelling of another surname.']);
-            }
         }
 
         $newConnections = 0;
 
-        DB::transaction(function () use ($matches, $spelling, $surname, &$newConnections): void {
-            foreach ($matches[$spelling]['cells'] as $cell) {
-                $connection = FileConnection::firstOrCreate([
-                    'file_row_id' => $cell['file_row_id'],
-                    'file_mapping_id' => $cell['file_mapping_id'],
-                    'connection_kind' => 'surname',
-                    'surname_id' => $surname->id,
-                ], ['match_method' => 'manual']);
+        foreach ($match['cells'] as $cell) {
+            $connection = FileConnection::firstOrCreate([
+                'file_row_id' => $cell['file_row_id'],
+                'file_mapping_id' => $cell['file_mapping_id'],
+                'connection_kind' => 'surname',
+                'surname_id' => $surname->id,
+            ], ['match_method' => 'manual']);
 
-                if ($connection->wasRecentlyCreated) {
-                    $newConnections++;
-                }
+            if ($connection->wasRecentlyCreated) {
+                $newConnections++;
             }
-        });
+        }
 
-        return redirect()->route('file_imports.surnames', $file)
-            ->with('status', "Imported surname {$spelling} with {$newConnections} new connections.");
+        return $newConnections;
     }
 
     /**
@@ -301,6 +343,21 @@ class FileImportController extends Controller
             ->select('surnames.surname')
             ->get()
             ->countBy('surname')
+            ->all();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function connectionCountsByCannonicalId(FileUpload $file): array
+    {
+        return FileConnection::query()
+            ->join('surnames', 'surnames.id', '=', 'file_connections.surname_id')
+            ->join('file_rows', 'file_rows.id', '=', 'file_connections.file_row_id')
+            ->where('file_rows.file_upload_id', $file->id)
+            ->select('surnames.canonical_surname_id')
+            ->get()
+            ->countBy('canonical_surname_id')
             ->all();
     }
 

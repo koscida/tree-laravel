@@ -3,7 +3,7 @@
 @section('title', 'Imports')
 
 @section('content')
-    <div class="container py-5">
+    <div class="container-fluid py-3">
         <h1 class="h3 mb-4">Imports</h1>
 
         <div class="table-responsive">

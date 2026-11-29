@@ -10,7 +10,7 @@
     </head>
     <body class="bg-light d-flex flex-column min-vh-100">
         <nav class="navbar navbar-expand-lg bg-primary" data-bs-theme="dark">
-            <div class="container">
+            <div class="container-fluid">
                 <a class="navbar-brand fw-semibold" href="{{ url('/') }}">Tree</a>
 
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
@@ -39,7 +39,7 @@
         <main class="flex-grow-1">
             @foreach (['status' => 'success', 'error' => 'danger'] as $key => $style)
                 @if (session($key))
-                    <div class="container pt-4">
+                    <div class="container-fluid pt-3">
                         <div class="alert alert-{{ $style }} alert-dismissible fade show" role="alert">
                             {{ session($key) }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -52,7 +52,7 @@
         </main>
 
         <footer class="border-top py-3 mt-auto">
-            <div class="container text-center text-secondary small">
+            <div class="container-fluid text-center text-secondary small">
                 {{ config('app.name', 'Laravel') }} &middot; {{ date('Y') }}
             </div>
         </footer>

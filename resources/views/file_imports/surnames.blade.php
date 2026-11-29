@@ -3,7 +3,7 @@
 @section('title', 'Imports')
 
 @section('content')
-    <div class="container py-3">
+    <div class="container-fluid py-3">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item">
@@ -37,31 +37,59 @@
                         @if ($surnameCandidates === [])
                             <p class="text-secondary fst-italic mb-0">No surnames were found in the mapped child and parent name columns.</p>
                         @else
-                            <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                                <input type="search" class="form-control" style="max-width: 18rem;" id="surname-search"
+                                       placeholder="Search surnames" aria-label="Search surnames">
+
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" id="hide-done-surnames" value="1">
                                     <label class="form-check-label" for="hide-done-surnames">Hide Done</label>
                                 </div>
-
-                                <input type="search" class="form-control" style="max-width: 18rem;" id="surname-search"
-                                       placeholder="Search surnames" aria-label="Search surnames">
                             </div>
 
-                            <div class="table-responsive flex-grow-1" style="height: 500px; min-width: 0; overflow: auto;">
+                            <form method="POST" action="{{ route('file_imports.surname_store', $file) }}" id="bulk-surname-form" class="d-none mb-3">
+                                <div class="card">
+                                    <div class="card-body p-2">
+                                        <p class="card-title"><b>Bulk Options</b></p>
+
+                                        @csrf
+                                        <div class="d-flex flex-row flex-wrap align-items-center justify-content-start gap-2">
+
+                                            <button type="submit" class="btn btn-sm btn-outline-primary" name="action" value="bulk_surnames">Import Surname</button>
+
+                                            <span class="mx-2 my-0 p-0">|</span>
+
+                                            <div class="input-group input-group-sm flex-nowrap" style="flex: 0;">
+                                                <input type="number" name="canonical_id" class="form-control form-control-sm border border-secondary rounded-start"
+                                                    placeholder="Surname ID" aria-label="Bulk canonical surname id"
+                                                    id="bulk-canonical-id" value="{{ old('canonical_id') }}"
+                                                    style="width: 120px; flex: 0 0 120px;">
+                                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap" name="action" value="bulk_alternatives">Import as Alt</button>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <div class="table-responsive flex-grow-1" style="height: 400px; min-width: 0; overflow: auto;">
                                 <table class="table table-striped align-middle js-sortable-table" id="surname-candidates-table">
                                     <thead style="position: sticky; top: 0; z-index: 3;">
                                         <tr>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" class="text-center text-nowrap">
+                                                <input class="form-check-input" type="checkbox" id="select-all-surnames" aria-label="Select all visible surnames">
+                                            </th>
+                                            <th scope="col" aria-sort="none" class="text-nowrap">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="surname" data-sort-type="text">
                                                     Surname <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="text-nowrap">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="references" data-sort-type="number">
                                                     References <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="text-nowrap">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="connections" data-sort-type="number">
                                                     Connections <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
@@ -74,6 +102,11 @@
                                             <tr data-surname="{{ $candidate['surname'] }}"
                                                 data-references="{{ $candidate['reference_count'] }}"
                                                 data-connections="{{ $candidate['connection_count'] }}">
+                                                <td class="text-center" style="cursor: pointer;">
+                                                    <input class="form-check-input js-surname-checkbox" type="checkbox"
+                                                           value="{{ $candidate['surname'] }}"
+                                                           aria-label="Select {{ $candidate['surname'] }}">
+                                                </td>
                                                 <td>{{ $candidate['surname'] }}</td>
                                                 <td>{{ $candidate['reference_count'] }}</td>
                                                 <td>{{ $candidate['connection_count'] }}</td>
@@ -83,18 +116,18 @@
                                                             @csrf
                                                             <input type="hidden" name="action" value="surname">
                                                             <input type="hidden" name="surname" value="{{ $candidate['surname'] }}">
-                                                            <button type="submit" class="btn btn-sm btn-primary">Import Surname</button>
+                                                            <button type="submit" class="btn btn-sm btn-outline-primary">Import Surname</button>
                                                         </form>
 
                                                         <form method="POST" action="{{ route('file_imports.surname_store', $file) }}">
                                                             @csrf
                                                             <input type="hidden" name="action" value="alternative">
                                                             <input type="hidden" name="surname" value="{{ $candidate['surname'] }}">
-                                                            <div class="input-group input-group-sm">
-                                                                <input type="number" name="canonical_id" class="form-control"
-                                                                       placeholder="Canonical id" aria-label="Canonical id"
-                                                                       value="{{ old('canonical_id') }}">
-                                                                <button type="submit" class="btn btn-sm btn-outline-primary">Import as alt</button>
+                                                            <div class="input-group input-group-sm flex-nowrap">
+                                                                <input type="number" name="canonical_id" class="form-control border border-secondary rounded-start"
+                                                                       placeholder="Surname ID" aria-label="Canonical surname id"
+                                                                       value="{{ old('canonical_id') }}" style="width: 120px; flex: 0 0 120px;">
+                                                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Import as alt</button>
                                                             </div>
                                                             @error('canonical_id')
                                                                 <div class="invalid-feedback d-block">{{ $message }}</div>
@@ -125,9 +158,15 @@
                                 <label class="form-check-label" for="hide-non-canonical-surnames">Hide non-canonical</label>
                             </div>
 
-                            <div class="table-responsive">
+                            <div class="table-responsive flex-grow-1" style="height: 400px; min-width: 0; overflow: auto;">
                                 <table class="table table-striped align-middle js-sortable-table" id="imported-surnames-table">
-                                    <thead>
+                                    <thead style="position: sticky; top: 0; z-index: 3;">
+                                        <tr>
+                                            <th></th>
+                                            <th></th>
+                                            <th colspan="3">Connections</th>
+                                            <th></th>
+                                        </tr>
                                         <tr>
                                             <th scope="col" aria-sort="none">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="id" data-sort-type="number">
@@ -140,8 +179,18 @@
                                                 </button>
                                             </th>
                                             <th scope="col" aria-sort="none">
-                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="connections" data-sort-type="number">
-                                                    Connections <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="self-connections" data-sort-type="number">
+                                                    Self <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="alt-connections" data-sort-type="number">
+                                                    Alt <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="total-connections" data-sort-type="number">
+                                                    Total <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
                                             <th scope="col" aria-sort="none">
@@ -156,10 +205,14 @@
                                             <tr data-id="{{ $surname->id }}"
                                                 data-surname="{{ $surname->surname }}"
                                                 data-connections="{{ $surname->connection_count }}"
+                                                data-alt-connections="{{ $surname->alt_connection_count }}"
+                                                data-total-connections="{{ $surname->total_connection_count }}"
                                                 data-canonical-id="{{ $surname->canonical_surname_id ?? '' }}">
                                                 <td>{{ $surname->id }}</td>
                                                 <td>{{ $surname->surname }}</td>
                                                 <td>{{ $surname->connection_count }}</td>
+                                                <td>{{ $surname->canonical_surname_id ? '—' : $surname->alt_connection_count }}</td>
+                                                <td>{{ $surname->canonical_surname_id ? '—' : $surname->total_connection_count }}</td>
                                                 <td>{{ $surname->canonical_surname_id ?? '—' }}</td>
                                             </tr>
                                         @endforeach
@@ -183,6 +236,8 @@
                 const searchInput = document.getElementById('surname-search');
                 const hideDoneToggle = document.getElementById('hide-done-surnames');
                 const hideNonCanonicalToggle = document.getElementById('hide-non-canonical-surnames');
+                const bulkForm = document.getElementById('bulk-surname-form');
+                const selectAllCheckbox = document.getElementById('select-all-surnames');
 
                 const compareValues = (left, right, type, direction) => {
                     let result;
@@ -303,6 +358,109 @@
                     }
                 };
 
+                const visibleCandidateRows = () => Array.from(candidateTable ? candidateTable.querySelectorAll('tbody tr') : [])
+                    .filter((row) => !row.classList.contains('d-none'));
+
+                const rowCheckbox = (row) => row.querySelector('.js-surname-checkbox');
+
+                const refreshSelection = () => {
+                    if (!candidateTable) {
+                        return;
+                    }
+
+                    const rows = visibleCandidateRows();
+                    const checkedCount = rows.filter((row) => rowCheckbox(row)?.checked).length;
+
+                    if (selectAllCheckbox) {
+                        selectAllCheckbox.checked = rows.length > 0 && checkedCount === rows.length;
+                        selectAllCheckbox.indeterminate = checkedCount > 0 && checkedCount < rows.length;
+                    }
+
+                    if (bulkForm) {
+                        bulkForm.querySelectorAll('input[data-bulk-surname]').forEach((input) => input.remove());
+
+                        rows.forEach((row) => {
+                            const checkbox = rowCheckbox(row);
+
+                            if (!checkbox || !checkbox.checked) {
+                                return;
+                            }
+
+                            const input = document.createElement('input');
+                            input.type = 'hidden';
+                            input.name = 'surnames[]';
+                            input.value = row.dataset.surname || '';
+                            input.setAttribute('data-bulk-surname', '');
+                            bulkForm.appendChild(input);
+                        });
+
+                        bulkForm.classList.toggle('d-none', checkedCount === 0);
+                    }
+                };
+
+                let anchorCheckbox = null;
+
+                const handleCheckboxClick = (checkbox, event) => {
+                    if (checkbox.checked && event.shiftKey && anchorCheckbox !== null) {
+                        const rows = visibleCandidateRows();
+                        const anchorIndex = rows.indexOf(anchorCheckbox.closest('tr'));
+                        const targetIndex = rows.indexOf(checkbox.closest('tr'));
+
+                        if (anchorIndex !== -1 && targetIndex !== -1) {
+                            const start = Math.min(anchorIndex, targetIndex);
+                            const end = Math.max(anchorIndex, targetIndex);
+
+                            rows.slice(start, end + 1).forEach((row) => {
+                                const rowBox = rowCheckbox(row);
+
+                                if (rowBox) {
+                                    rowBox.checked = true;
+                                }
+                            });
+                        }
+                    }
+
+                    anchorCheckbox = checkbox;
+                    refreshSelection();
+                };
+
+                if (candidateTable) {
+                    candidateTable.querySelectorAll('tbody tr').forEach((row) => {
+                        const cell = row.querySelector('td:first-child');
+                        const checkbox = rowCheckbox(row);
+
+                        if (!cell || !checkbox) {
+                            return;
+                        }
+
+                        cell.addEventListener('click', (event) => {
+                            if (event.target !== checkbox) {
+                                event.preventDefault();
+                                checkbox.checked = !checkbox.checked;
+                                handleCheckboxClick(checkbox, event);
+                            }
+                        });
+
+                        checkbox.addEventListener('click', (event) => {
+                            handleCheckboxClick(checkbox, event);
+                        });
+                    });
+                }
+
+                if (selectAllCheckbox && candidateTable) {
+                    selectAllCheckbox.addEventListener('change', () => {
+                        visibleCandidateRows().forEach((row) => {
+                            const checkbox = rowCheckbox(row);
+
+                            if (checkbox) {
+                                checkbox.checked = selectAllCheckbox.checked;
+                            }
+                        });
+
+                        refreshSelection();
+                    });
+                }
+
                 [candidateTable, importedTable].forEach((table) => {
                     if (!table) {
                         return;
@@ -315,6 +473,7 @@
 
                             applySort(table, button.dataset.sortKey, direction);
                             applyVisibility();
+                            refreshSelection();
                             saveState();
                         });
                     });
@@ -323,6 +482,7 @@
                 if (searchInput) {
                     searchInput.addEventListener('change', () => {
                         applyVisibility();
+                        refreshSelection();
                         saveState();
                     });
                 }
@@ -330,6 +490,7 @@
                 if (hideDoneToggle) {
                     hideDoneToggle.addEventListener('change', () => {
                         applyVisibility();
+                        refreshSelection();
                         saveState();
                     });
                 }
@@ -337,6 +498,7 @@
                 if (hideNonCanonicalToggle) {
                     hideNonCanonicalToggle.addEventListener('change', () => {
                         applyVisibility();
+                        refreshSelection();
                         saveState();
                     });
                 }
@@ -364,6 +526,7 @@
                 });
 
                 applyVisibility();
+                refreshSelection();
             });
         </script>
     @endpush

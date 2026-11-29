@@ -168,7 +168,7 @@
         };
     @endphp
 
-    <div class="container py-3">
+    <div class="container-fluid py-3">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item">

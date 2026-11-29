@@ -3,7 +3,7 @@
 @section('title', 'File Settings')
 
 @section('content')
-    <div class="container py-5">
+    <div class="container-fluid py-3">
         <h1 class="h3 mb-4">File Settings</h1>
 
         <section class="mb-5">
