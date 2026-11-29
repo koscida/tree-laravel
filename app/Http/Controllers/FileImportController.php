@@ -55,6 +55,22 @@ class FileImportController extends Controller
 
         $columnIdxs = $mappingsByColumnIdx->keys();
 
+        $connections = FileConnection::query()
+            ->join('file_rows', 'file_rows.id', '=', 'file_connections.file_row_id')
+            ->join('file_mappings', 'file_mappings.id', '=', 'file_connections.file_mapping_id')
+            ->join('surnames', 'surnames.id', '=', 'file_connections.surname_id')
+            ->where('file_rows.file_upload_id', $file->id)
+            ->select([
+                'file_connections.*',
+                'file_rows.row_number',
+                'file_mappings.column_idx',
+                'surnames.surname'
+            ])
+            ->get()
+            ->groupBy(['row_number', 'column_idx']);
+
+        // Sort rows
+
         $sortableColumns = $columnIdxs
             ->map(fn ($columnIdx) => (string) $columnIdx)
             ->prepend('row_number')
@@ -97,6 +113,7 @@ class FileImportController extends Controller
             'mappingsByColumnIdx' => $mappingsByColumnIdx,
             'sortBy' => $sortBy,
             'sortDirection' => $sortDirection,
+            'connections' => $connections,
             'relationships' => Relationship::orderBy('id')->get(),
             'nameParts' => NamePart::orderBy('id')->get(),
             'milestones' => Milestone::orderBy('id')->get(),

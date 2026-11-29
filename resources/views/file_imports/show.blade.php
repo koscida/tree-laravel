@@ -273,10 +273,19 @@
                                 </th>
                                 @foreach ($columnIdxs as $columnIdx)
                                     @php($mapping = $mappingsByColumnIdx[$columnIdx])
+                                    @php($cellConnections = $connections[$rowNumber][$columnIdx] ?? collect())
                                     @if (isset($fileRow->data[$columnIdx]))
                                         <td {!! $displayCellData($columnIdx, $mapping) !!}
                                             style="background-color: {{ $mapKindColors[$mapping->map_kind] }}; width: {{ $mapKindWidths[$mapping->map_kind] }};">
                                             <div style="height: 30px; overflow: scroll;">{{ \Illuminate\Support\Str::limit($fileRow->data[$columnIdx], 60) }}</div>
+
+                                            @if ($mapping->map_kind == 'relationship'
+                                                && in_array((int) $mapping->relationship_id, [1, 6, 17], true)
+                                                && in_array((int) $mapping->name_part_id, [2, 3], true))
+                                                @foreach($cellConnections as $cellConnection)
+                                                    <button class="btn btn-sm btn-secondary">{{ $cellConnection->surname }}</button>
+                                                @endforeach
+                                            @endif
                                         </td>
                                     @endif
                                 @endforeach
