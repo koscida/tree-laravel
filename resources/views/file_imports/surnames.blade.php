@@ -3,6 +3,15 @@
 @section('title', 'Imports')
 
 @section('content')
+    @php
+    $surnameCandidatesCount = count($surnameCandidates);
+    $surnameCandidatesDoneCount = array_reduce($surnameCandidates, function($c, $s){ return $c + ($s['reference_count'] == $s['connection_count'] ? 1 : 0); }, 0);
+    $surnameCandidatesReferenceCount = array_reduce($surnameCandidates, function($c, $s){ return $c + ($s['reference_count'] ?? 0); }, 0);
+    $surnameCandidatesConnectionCount = array_reduce($surnameCandidates, function($c, $s){ return $c + ($s['connection_count'] ?? 0); }, 0);
+
+    $surnameCandidatesDonePerc = round(($surnameCandidatesDoneCount / $surnameCandidatesCount) * 100);
+    $surnameReferencessDonePerc = round(($surnameCandidatesConnectionCount / $surnameCandidatesReferenceCount) * 100);
+    @endphp
     <div class="container-fluid py-3">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
@@ -28,26 +37,48 @@
             </div>
         @endif
 
-        <div class="row g-4">
+        <div class="row g-4 mb-2">
             <div class="col-lg-6">
-                <div class="card h-100">
+                <div class="card">
                     <div class="card-body">
                         <h2 class="h5 card-title">Surnames in the file</h2>
+
+                        <div class="pb-2 d-grid align-items-center" style="grid-template-columns: 1fr 1fr 2fr;">
+                            <div>
+                                <label>Surnames</label>: <span>{{ $surnameCandidatesCount }}</span>
+                            </div>
+                            <div>
+                                <label>Connected</label>: <span>{{ $surnameCandidatesDoneCount }}</span>
+                            </div>
+                            <div class="progress" role="progressbar" aria-label="Surnames done percent" aria-valuenow="{{ $surnameCandidatesDonePerc }}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar" style="width: {{ $surnameCandidatesDonePerc }}%"></div>
+                            </div>
+
+                            <div>
+                                <label>References</label>: <span>{{ $surnameCandidatesReferenceCount }}</span>
+                            </div>
+                            <div>
+                                <label>Connections</label>: <span>{{ $surnameCandidatesConnectionCount }}</span>
+                            </div>
+                            <div class="progress" role="progressbar" aria-label="References done percent" aria-valuenow="{{ $surnameReferencessDonePerc }}" aria-valuemin="0" aria-valuemax="100">
+                                <div class="progress-bar" style="width: {{ $surnameReferencessDonePerc }}%"></div>
+                            </div>
+                        </div>
 
                         @if ($surnameCandidates === [])
                             <p class="text-secondary fst-italic mb-0">No surnames were found in the mapped child and parent name columns.</p>
                         @else
-                            <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                            <div class="d-flex align-items-center justify-content-between gap-3">
                                 <input type="search" class="form-control" style="max-width: 18rem;" id="surname-search"
                                        placeholder="Search surnames" aria-label="Search surnames">
 
                                 <div class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" id="hide-done-surnames" value="1">
-                                    <label class="form-check-label" for="hide-done-surnames">Hide Done</label>
+                                    <label class="form-check-label" for="hide-done-surnames">Hide Connected</label>
                                 </div>
                             </div>
 
-                            <form method="POST" action="{{ route('file_imports.surname_store', $file) }}" id="bulk-surname-form" class="d-none mb-3">
+                            <form method="POST" action="{{ route('file_imports.surname_store', $file) }}" id="bulk-surname-form" class="d-none mt-3">
                                 <div class="card">
                                     <div class="card-body p-2">
                                         <p class="card-title"><b>Bulk Options</b></p>
@@ -71,12 +102,42 @@
                                     </div>
                                 </div>
                             </form>
+                        @endif
+                    </div>
+                </div>
+            </div>
 
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Imported surnames</h2>
+
+                        @if ($importedSurnames->isEmpty())
+                            <p class="text-secondary fst-italic mb-0">No surnames have been imported for this file.</p>
+                        @else
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" role="switch" id="hide-non-canonical-surnames" value="1">
+                                <label class="form-check-label" for="hide-non-canonical-surnames">Hide non-canonical</label>
+                            </div>
+
+
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card">
+                    <div class="card-body">
+                        @if (!($surnameCandidates === []))
                             <div class="table-responsive flex-grow-1" style="height: 400px; min-width: 0; overflow: auto;">
-                                <table class="table table-striped align-middle js-sortable-table" id="surname-candidates-table">
+                                <table class="table table-striped align-middle js-sortable-table table-bordered"
+                                    id="surname-candidates-table" style="--bs-table-border-color: #bbb;">
                                     <thead style="position: sticky; top: 0; z-index: 3;">
                                         <tr>
-                                            <th scope="col" class="text-center text-nowrap">
+                                            <th scope="col" class="text-center text-nowrap" style="--bs-border-width: 1px;">
                                                 <input class="form-check-input" type="checkbox" id="select-all-surnames" aria-label="Select all visible surnames">
                                             </th>
                                             <th scope="col" aria-sort="none" class="text-nowrap">
@@ -112,27 +173,15 @@
                                                 <td>{{ $candidate['connection_count'] }}</td>
                                                 <td>
                                                     <div class="d-flex flex-column gap-2">
-                                                        <form method="POST" action="{{ route('file_imports.surname_store', $file) }}">
-                                                            @csrf
-                                                            <input type="hidden" name="action" value="surname">
-                                                            <input type="hidden" name="surname" value="{{ $candidate['surname'] }}">
-                                                            <button type="submit" class="btn btn-sm btn-outline-primary">Import Surname</button>
-                                                        </form>
+                                                        @include('file_imports.partials.surname_store', [
+                                                            'file' => $file,
+                                                            'surname' => $candidate['surname'],
+                                                            'redirect' => 'file_imports.surnames'])
 
-                                                        <form method="POST" action="{{ route('file_imports.surname_store', $file) }}">
-                                                            @csrf
-                                                            <input type="hidden" name="action" value="alternative">
-                                                            <input type="hidden" name="surname" value="{{ $candidate['surname'] }}">
-                                                            <div class="input-group input-group-sm flex-nowrap">
-                                                                <input type="number" name="canonical_id" class="form-control border border-secondary rounded-start"
-                                                                       placeholder="Surname ID" aria-label="Canonical surname id"
-                                                                       value="{{ old('canonical_id') }}" style="width: 120px; flex: 0 0 120px;">
-                                                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Import as alt</button>
-                                                            </div>
-                                                            @error('canonical_id')
-                                                                <div class="invalid-feedback d-block">{{ $message }}</div>
-                                                            @enderror
-                                                        </form>
+                                                        @include('file_imports.partials.surname_alt_store', [
+                                                            'file' => $file,
+                                                            'surname' => $candidate['surname'],
+                                                            'redirect' => 'file_imports.surnames'])
                                                     </div>
                                                 </td>
                                             </tr>
@@ -146,57 +195,63 @@
             </div>
 
             <div class="col-lg-6">
-                <div class="card h-100">
+                <div class="card">
                     <div class="card-body">
-                        <h2 class="h5 card-title">Imported surnames</h2>
-
-                        @if ($importedSurnames->isEmpty())
-                            <p class="text-secondary fst-italic mb-0">No surnames have been imported for this file.</p>
-                        @else
-                            <div class="form-check form-switch mb-3">
-                                <input class="form-check-input" type="checkbox" role="switch" id="hide-non-canonical-surnames" value="1">
-                                <label class="form-check-label" for="hide-non-canonical-surnames">Hide non-canonical</label>
-                            </div>
-
+                        @if (!$importedSurnames->isEmpty())
                             <div class="table-responsive flex-grow-1" style="height: 400px; min-width: 0; overflow: auto;">
-                                <table class="table table-striped align-middle js-sortable-table" id="imported-surnames-table">
+                                <table class="table table-striped align-middle js-sortable-table table-bordered"
+                                    id="imported-surnames-table" style="--bs-table-border-color: #bbb;">
                                     <thead style="position: sticky; top: 0; z-index: 3;">
                                         <tr>
-                                            <th></th>
-                                            <th></th>
-                                            <th colspan="3">Connections</th>
-                                            <th></th>
+                                            <th colspan="2" class="p-0" style="--bs-border-width: 1px;">
+                                                <div class="p-1 text-center border border-primary">Surname</div>
+                                            </th>
+                                            <th colspan="3" class="p-0">
+                                                <div class="p-1 text-center border border-secondary">Connections</div>
+                                            </th>
+                                            <th colspan="2" class="p-0">
+                                                <div class="p-1 text-center border border-primary">Canonical</div>
+                                            </th>
+                                            <th colspan="1" class="p-0"></th>
                                         </tr>
                                         <tr>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="p-0">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="id" data-sort-type="number">
                                                     Id <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="p-0">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="surname" data-sort-type="text">
                                                     Surname <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="p-0">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="self-connections" data-sort-type="number">
                                                     Self <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="p-0">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="alt-connections" data-sort-type="number">
                                                     Alt <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="p-0">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="total-connections" data-sort-type="number">
                                                     Total <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
                                             </th>
-                                            <th scope="col" aria-sort="none">
+                                            <th scope="col" aria-sort="none" class="p-0">
                                                 <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="canonical-id" data-sort-type="number">
-                                                    Canonical Id <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                    ID <span class="js-sort-indicator" aria-hidden="true"></span>
                                                 </button>
+                                            </th>
+                                            <th scope="col" aria-sort="none" class="p-0">
+                                                <button type="button" class="btn btn-link p-0 text-decoration-none text-reset fw-semibold js-sort-button" data-sort-key="canonical-surname" data-sort-type="text">
+                                                    Surname <span class="js-sort-indicator" aria-hidden="true"></span>
+                                                </button>
+                                            </th>
+                                            <th scope="col" class="p-0">
+                                                Actions
                                             </th>
                                         </tr>
                                     </thead>
@@ -207,13 +262,23 @@
                                                 data-connections="{{ $surname->connection_count }}"
                                                 data-alt-connections="{{ $surname->alt_connection_count }}"
                                                 data-total-connections="{{ $surname->total_connection_count }}"
-                                                data-canonical-id="{{ $surname->canonical_surname_id ?? '' }}">
+                                                data-canonical-id="{{ $surname->canonical_surname_id ?? '' }}"
+                                                data-canonical-surname="{{ $surname->canonical_surname ?? '' }}">
                                                 <td>{{ $surname->id }}</td>
                                                 <td>{{ $surname->surname }}</td>
                                                 <td>{{ $surname->connection_count }}</td>
                                                 <td>{{ $surname->canonical_surname_id ? '—' : $surname->alt_connection_count }}</td>
                                                 <td>{{ $surname->canonical_surname_id ? '—' : $surname->total_connection_count }}</td>
-                                                <td>{{ $surname->canonical_surname_id ?? '—' }}</td>
+                                                <td>{{ $surname->canonical_surname_id ?: '—' }}</td>
+                                                <td>{{ $surname->canonical_surname_id ? $surname->canonical_surname : '—' }}</td>
+                                                <td>
+                                                    @if ($surname->canonical_surname_id)
+                                                        @include('file_imports.partials.surname_alt_store', [
+                                                            'file' => $file,
+                                                            'surname' => $surname->surname,
+                                                            'redirect' => 'file_imports.surnames'])
+                                                    @endif
+                                                </td>
                                             </tr>
                                         @endforeach
                                     </tbody>

@@ -149,8 +149,14 @@ class FileImportController extends Controller
         $importedSurnames = Surname::query()
             ->join('file_connections', 'file_connections.surname_id', '=', 'surnames.id')
             ->join('file_rows', 'file_rows.id', '=', 'file_connections.file_row_id')
+            ->leftJoin('surnames AS surnames_canonical', 'surnames.canonical_surname_id', '=', 'surnames_canonical.id')
             ->where('file_rows.file_upload_id', $file->id)
-            ->select('surnames.id', 'surnames.surname', 'surnames.canonical_surname_id')
+            ->select([
+                'surnames.id',
+                'surnames.surname',
+                'surnames.canonical_surname_id',
+                'surnames_canonical.surname AS canonical_surname'
+                ])
             ->distinct()
             ->orderBy('surnames.surname')
             ->get()
@@ -182,6 +188,8 @@ class FileImportController extends Controller
             return redirect()->route('file_imports.index')->with('error', $file);
         }
 
+        $redirect = $request->__get('redirect') ?? 'file_imports.surnames';
+
         $validator = Validator::make($request->all(), [
             'action' => ['required', 'in:surname,alternative,bulk_surnames,bulk_alternatives'],
             'surname' => ['required_if:action,surname,alternative', 'string', 'max:255'],
@@ -191,7 +199,7 @@ class FileImportController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return redirect()->route('file_imports.surnames', $file)
+            return redirect()->route($redirect, $file)
                 ->withErrors($validator)
                 ->withInput();
         }
@@ -205,24 +213,26 @@ class FileImportController extends Controller
 
         foreach ($spellings as $spelling) {
             if (! isset($matches[$spelling])) {
-                return redirect()->route('file_imports.surnames', $file)
+                return redirect()->route($redirect, $file)
                     ->with('error', "The surname {$spelling} was not found in the file data.");
             }
         }
 
         $canonical = null;
+        $setPrimaryToAlt = false;
+        $overwriteCanonical = false;
 
         if (in_array($validated['action'], ['alternative', 'bulk_alternatives'], true)) {
             $canonical = Surname::find((int) $validated['canonical_id']);
 
             if ($canonical === null || $canonical->canonical_surname_id !== null) {
-                return redirect()->route('file_imports.surnames', $file)
+                return redirect()->route($redirect, $file)
                     ->withErrors(['canonical_id' => 'The canonical surname id must match a canonical surname.']);
             }
 
             foreach ($spellings as $spelling) {
                 if ($canonical->surname === $spelling) {
-                    return redirect()->route('file_imports.surnames', $file)
+                    return redirect()->route($redirect, $file)
                         ->withErrors(['canonical_id' => 'A surname cannot be an alternative spelling of itself.']);
                 }
 
@@ -233,13 +243,11 @@ class FileImportController extends Controller
                 }
 
                 if ($existing->canonical_surname_id === null) {
-                    return redirect()->route('file_imports.surnames', $file)
-                        ->withErrors(['canonical_id' => 'This surname is already an exact spelling and cannot be imported as an alternative.']);
+                    $setPrimaryToAlt = true;
                 }
 
                 if ($existing->canonical_surname_id !== $canonical->id) {
-                    return redirect()->route('file_imports.surnames', $file)
-                        ->withErrors(['canonical_id' => 'This surname is already an alternative spelling of another surname.']);
+                    $overwriteCanonical = true;
                 }
             }
         }
@@ -253,11 +261,11 @@ class FileImportController extends Controller
         });
 
         if ($isBulk) {
-            return redirect()->route('file_imports.surnames', $file)
+            return redirect()->route($redirect, $file)
                 ->with('status', 'Imported '.count($spellings).' surnames with '.$newConnections.' new connections.');
         }
 
-        return redirect()->route('file_imports.surnames', $file)
+        return redirect()->route($redirect, $file)
             ->with('status', "Imported surname {$spellings[0]} with {$newConnections} new connections.");
     }
 
@@ -268,9 +276,17 @@ class FileImportController extends Controller
     {
         $surname = Surname::where('surname', $spelling)->first();
 
+        // Create surname from spelling
         if ($surname === null) {
             $surname = Surname::create([
                 'surname' => $spelling,
+                'canonical_surname_id' => $canonical?->id,
+            ]);
+        }
+
+        // If the canonical id different from incoming id, update it
+        if ($canonical && $surname->canonical_surname_id != $canonical->id) {
+            $surname->update([
                 'canonical_surname_id' => $canonical?->id,
             ]);
         }

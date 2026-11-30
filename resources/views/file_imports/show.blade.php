@@ -12,14 +12,6 @@
             'source' => '#ffe',
             'skip' => '#eee',
         ];
-        $mapKindWidths = [
-            'relationship' => '150px',
-            'milestone_date' => '30px',
-            'milestone_location' => '30px',
-            'record_label' => '15px',
-            'source' => '300px',
-            'skip' => '5px',
-        ];
 
         $filterDropdowns = [
             'relationships' => [
@@ -213,9 +205,9 @@
             @endforeach
         </div>
 
-        <div class="w-100 d-flex bg-white">
+        <div class="p-3 w-100 d-flex bg-white">
             <div id="file-import-scroll-left" class="flex-grow-1" style="height: 500px; min-width: 0; overflow: auto; scrollbar-width: none;">
-                <table class="table table-sm table-striped align-middle file-import-table" id="file-import-table">
+                <table class="table table-sm table-striped align-middle file-import-table table-bordered" id="file-import-table">
                     <thead style="position: sticky; top: 0; z-index: 3;">
                         <tr>
                             <th scope="col" class="bg-white" style="position: sticky; left: 0; z-index: 2;"
@@ -275,66 +267,31 @@
                                     @php($mapping = $mappingsByColumnIdx[$columnIdx])
                                     @php($cellConnections = $connections[$rowNumber][$columnIdx] ?? collect())
                                     @if (isset($fileRow->data[$columnIdx]))
+                                        @php($cellData = $fileRow->data[$columnIdx])
                                         <td {!! $displayCellData($columnIdx, $mapping) !!}
-                                            style="background-color: {{ $mapKindColors[$mapping->map_kind] }}; width: {{ $mapKindWidths[$mapping->map_kind] }};">
-                                            <div style="height: 30px; overflow: scroll;">{{ \Illuminate\Support\Str::limit($fileRow->data[$columnIdx], 60) }}</div>
+                                            style="background-color: {{ $mapKindColors[$mapping->map_kind] }}; width: {{ $mapping->map_kind == "source" ? "300px" : "auto" }};">
+                                            <div class="text-nowrap d-flex flex-nowrap flex-row justify-content-between align-items-center gap-1" style="height: 30px;">
+                                                {{ \Illuminate\Support\Str::limit($cellData, 60) }}
 
-                                            @if ($mapping->map_kind == 'relationship'
-                                                && in_array((int) $mapping->relationship_id, [1, 6, 17], true)
-                                                && in_array((int) $mapping->name_part_id, [2, 3], true))
-                                                @foreach($cellConnections as $cellConnection)
-                                                    <button class="btn btn-sm btn-secondary">{{ $cellConnection->surname }}</button>
-                                                @endforeach
-                                            @endif
+                                                <!-- Family Surnames -->
+                                                @if ($cellData
+                                                    && $mapping->map_kind == 'relationship'
+                                                    && in_array((int) $mapping->relationship_id, [1, 6, 17], true)
+                                                    && in_array((int) $mapping->name_part_id, [2, 3], true))
+                                                    @if ($cellConnections->isEmpty())
+                                                        @include('file_imports.partials.surname_store', [
+                                                            'file' => $file,
+                                                            'surname' => $cellData,
+                                                            'redirect' => 'file_imports.show'])
+                                                    @else
+                                                        @foreach($cellConnections as $cellConnection)
+                                                            <button class="btn btn-sm btn-secondary">{{ $cellConnection->surname }}</button>
+                                                        @endforeach
+                                                    @endif
+                                                @endif
+                                            </div>
                                         </td>
                                     @endif
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-
-            <div id="file-import-scroll-right" style="height: 500px; width: 200px; flex: 0 0 200px; overflow: auto; border-left: 2px solid #444;">
-                <table class="table table-sm table-striped align-middle file-import-table">
-                    <thead style="position: sticky; top: 0; z-index: 3;">
-                        <tr>
-                            @foreach ($linkColumns as $i => $linkColumn)
-                                <th scope="col" class="bg-white" style="position: relative; z-index: 1;"
-                                    {!! $displayCellData('100'.$i, $linkColumn) !!} >
-                                    <div style="height: 80px; overflow: none;">
-                                        <span>{{ $linkColumn['label'] }}</span>
-                                        <br/>
-                                        <p style="font-weight: normal; font-size: 0.8rem; line-height: 1.15rem">
-                                            {{ $linkColumn['map_kind'] ?? '' }}
-                                            <br/>
-                                            {!! $displayMappingLabels($linkColumn) !!}
-                                        </p>
-                                    </div>
-                                </th>
-                            @endforeach
-                        </tr>
-                        @foreach ($headerRows as $i => $headerRow)
-                            <tr>
-                                @foreach ($linkColumns as $linkColumn)
-                                    <th scope="col" class="bg-white" style="position: relative; z-index: 1;"
-                                        {!! $displayCellData("100".$i, $linkColumn) !!} >
-                                        <div style="height: 30px; overflow: scroll;"></div>
-                                    </th>
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </thead>
-
-                    <tbody class="table-group-divider">
-                        @foreach ($fileRows as $fileRow)
-                            <tr>
-                                @foreach ($linkColumns as $i => $linkColumn)
-                                    <td {!! $displayCellData("100".$i, $linkColumn) !!} >
-                                        <div style="height: 30px; overflow: scroll;"
-                                            >
-                                        </div>
-                                    </td>
                                 @endforeach
                             </tr>
                         @endforeach
@@ -475,40 +432,6 @@
 
         _treeFilterApply();
 
-        const treeScrollLeft = document.getElementById('file-import-scroll-left');
-        const treeScrollRight = document.getElementById('file-import-scroll-right');
-        let treeScrollSyncing = false;
-        let treeScrollSyncFrame = null;
-
-        function syncTreeScroll(source, target) {
-            if (!source || !target || treeScrollSyncing) {
-                return;
-            }
-
-            treeScrollSyncing = true;
-            target.scrollTop = source.scrollTop;
-
-            if (treeScrollSyncFrame !== null) {
-                cancelAnimationFrame(treeScrollSyncFrame);
-            }
-
-            treeScrollSyncFrame = requestAnimationFrame(function () {
-                treeScrollSyncing = false;
-                treeScrollSyncFrame = null;
-            });
-        }
-
-        if (treeScrollLeft && treeScrollRight) {
-            treeScrollRight.scrollTop = treeScrollLeft.scrollTop;
-
-            treeScrollLeft.addEventListener('scroll', function () {
-                syncTreeScroll(treeScrollLeft, treeScrollRight);
-            });
-
-            treeScrollRight.addEventListener('scroll', function () {
-                syncTreeScroll(treeScrollRight, treeScrollLeft);
-            });
-        }
     </script>
 
 @endsection
