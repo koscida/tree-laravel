@@ -43,22 +43,24 @@
                     <div class="card-body">
                         <h2 class="h5 card-title">Surnames in the file</h2>
 
-                        <div class="pb-2 d-grid align-items-center" style="grid-template-columns: 1fr 1fr 2fr;">
+                        <div class="pb-2 d-grid align-items-center" style="grid-template-columns: 1fr 1fr;">
                             <div>
-                                <label>Surnames</label>: <span>{{ $surnameCandidatesCount }}</span>
-                            </div>
-                            <div>
-                                <label>Connected</label>: <span>{{ $surnameCandidatesDoneCount }}</span>
+                                <label>Surnames</label>:
+                                <span>
+                                    {{ $surnameCandidatesDoneCount }} / {{ $surnameCandidatesCount }}
+                                    ({{ $surnameCandidatesDonePerc }}%)
+                                </span>
                             </div>
                             <div class="progress" role="progressbar" aria-label="Surnames done percent" aria-valuenow="{{ $surnameCandidatesDonePerc }}" aria-valuemin="0" aria-valuemax="100">
                                 <div class="progress-bar" style="width: {{ $surnameCandidatesDonePerc }}%"></div>
                             </div>
 
                             <div>
-                                <label>References</label>: <span>{{ $surnameCandidatesReferenceCount }}</span>
-                            </div>
-                            <div>
-                                <label>Connections</label>: <span>{{ $surnameCandidatesConnectionCount }}</span>
+                                <label>References</label>:
+                                <span>
+                                    {{ $surnameCandidatesConnectionCount }} / {{ $surnameCandidatesReferenceCount }}
+                                    ({{ $surnameReferencessDonePerc }}%)
+                                </span>
                             </div>
                             <div class="progress" role="progressbar" aria-label="References done percent" aria-valuenow="{{ $surnameReferencessDonePerc }}" aria-valuemin="0" aria-valuemax="100">
                                 <div class="progress-bar" style="width: {{ $surnameReferencessDonePerc }}%"></div>

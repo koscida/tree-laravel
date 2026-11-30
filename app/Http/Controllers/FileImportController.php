@@ -55,20 +55,6 @@ class FileImportController extends Controller
 
         $columnIdxs = $mappingsByColumnIdx->keys();
 
-        $connections = FileConnection::query()
-            ->join('file_rows', 'file_rows.id', '=', 'file_connections.file_row_id')
-            ->join('file_mappings', 'file_mappings.id', '=', 'file_connections.file_mapping_id')
-            ->join('surnames', 'surnames.id', '=', 'file_connections.surname_id')
-            ->where('file_rows.file_upload_id', $file->id)
-            ->select([
-                'file_connections.*',
-                'file_rows.row_number',
-                'file_mappings.column_idx',
-                'surnames.surname'
-            ])
-            ->get()
-            ->groupBy(['row_number', 'column_idx']);
-
         // Sort rows
 
         $sortableColumns = $columnIdxs
@@ -102,6 +88,26 @@ class FileImportController extends Controller
         $fileRowsByRowNumber = $fileRows->keyBy('row_number');
 
         $rowNumbers = $fileRowsByRowNumber->keys();
+
+        // Get connections
+        $connections = FileConnection::query()
+            ->join('file_rows', 'file_rows.id', '=', 'file_connections.file_row_id')
+            ->join('file_mappings', 'file_mappings.id', '=', 'file_connections.file_mapping_id')
+            ->join('surnames', 'surnames.id', '=', 'file_connections.surname_id')
+            ->leftJoin('surnames AS surnames_canonical', 'surnames.canonical_surname_id', '=', 'surnames_canonical.id')
+            ->where('file_rows.file_upload_id', $file->id)
+            ->whereIn('file_rows.row_number', $rowNumbers)
+            ->select([
+                'file_connections.*',
+                'file_rows.row_number',
+                'file_mappings.column_idx',
+                'surnames.id AS surname_id',
+                'surnames.surname',
+                'surnames_canonical.id AS canonical_surname_id',
+                'surnames_canonical.surname AS canonical_surname'
+            ])
+            ->get()
+            ->groupBy(['row_number', 'column_idx']);
 
         return view('file_imports.show', [
             'file' => $file,
@@ -401,6 +407,11 @@ class FileImportController extends Controller
         if (is_string($file)) {
             return redirect()->route('file_imports.index')->with('error', $file);
         }
+
+        // Get all possible family connections from the file_rows
+
+        // surnames
+
 
         return view('file_imports.families', [
             'file' => $file,

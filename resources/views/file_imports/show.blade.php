@@ -170,7 +170,12 @@
             </ol>
         </nav>
 
-        <h1 class="h3 mb-4">{{ $file->filename }}</h1>
+        <h1 class="h3 mb-3">{{ $file->filename }}</h1>
+
+        <div class="flex flex-row gap-2  mb-3">
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('file_imports.surnames', $file->id) }}">Import Surnames</a>
+            <a class="btn btn-sm btn-outline-primary" href="{{ route('file_imports.families', $file->id) }}">Import Families</a>
+        </div>
 
         <div class="row g-3 mb-3" id="file-import-filters">
             @foreach ($filterDropdowns as $filterDropdown)
@@ -223,22 +228,28 @@
                             </th>
                             @foreach ($columnIdxs as $columnIdx)
                                 @php($mapping = $mappingsByColumnIdx[$columnIdx])
+                                @php($mappingObjs = \App\Models\FileMapping::getMappingObjects($mapping))
                                 <th scope="col" class="bg-white" style="position: relative; z-index: 1;"
                                     aria-sort="{{ $sortBy === (string) $columnIdx ? ($sortDirection === 'asc' ? 'ascending' : 'descending') : 'none' }}"
                                     {!! $displayCellData($columnIdx, $mapping) !!} >
-                                    <div style="height: 80px; overflow: none;">
+                                    <div style="height: 110px; overflow: none;">
                                         <a href="{{ $sortUrl((string) $columnIdx) }}" class="text-decoration-none" title="Sort by column {{ $columnIdx }}">Column {{ $columnIdx }}{!! $sortIndicator((string) $columnIdx) !!}</a>
                                         <br/>
-                                        <p style="font-weight: normal; font-size: 0.8rem; line-height: 1.15rem">
+                                        <p class="m-1" style="font-weight: normal; font-size: 0.8rem; line-height: 1.15rem">
                                             {{ $mapping->map_kind }}
                                             <br/>
                                             {!! $displayMappingLabels($mapping) !!}
                                         </p>
+                                        @if (in_array('surnames', $mappingObjs, true))
+                                            <select>
+                                                <option value=""></option>
+                                            </select>
+                                        @endif
                                     </div>
                                 </th>
                             @endforeach
                         </tr>
-                        @foreach ($headerRows as $headerRow)
+                        @foreach ($headerRows as $i => $headerRow)
                             <tr stlye="padding-left:150px;">
                                 <th scope="col" class="bg-white" style="position: sticky; left: 0; z-index: 2;">
                                     <div style="height: 30px; overflow: scroll;">{{ $headerRow->row_number }}</div>
@@ -265,28 +276,56 @@
                                 </th>
                                 @foreach ($columnIdxs as $columnIdx)
                                     @php($mapping = $mappingsByColumnIdx[$columnIdx])
+                                    @php($mappingObjs = \App\Models\FileMapping::getMappingObjects($mapping))
                                     @php($cellConnections = $connections[$rowNumber][$columnIdx] ?? collect())
                                     @if (isset($fileRow->data[$columnIdx]))
                                         @php($cellData = $fileRow->data[$columnIdx])
                                         <td {!! $displayCellData($columnIdx, $mapping) !!}
                                             style="background-color: {{ $mapKindColors[$mapping->map_kind] }}; width: {{ $mapping->map_kind == "source" ? "300px" : "auto" }};">
                                             <div class="text-nowrap d-flex flex-nowrap flex-row justify-content-between align-items-center gap-1" style="height: 30px;">
-                                                {{ \Illuminate\Support\Str::limit($cellData, 60) }}
-
-                                                <!-- Family Surnames -->
-                                                @if ($cellData
-                                                    && $mapping->map_kind == 'relationship'
-                                                    && in_array((int) $mapping->relationship_id, [1, 6, 17], true)
-                                                    && in_array((int) $mapping->name_part_id, [2, 3], true))
-                                                    @if ($cellConnections->isEmpty())
-                                                        @include('file_imports.partials.surname_store', [
-                                                            'file' => $file,
-                                                            'surname' => $cellData,
-                                                            'redirect' => 'file_imports.show'])
+                                                @if ($cellData)
+                                                    <!-- Source -->
+                                                    @if(in_array('sources', $mappingObjs, true))
+                                                        {{ \Illuminate\Support\Str::limit($cellData, 60) }}
+                                                    <!-- Family Surnames -->
+                                                    @elseif(in_array('surnames', $mappingObjs, true))
+                                                        @php($btnClass = $cellConnections->isEmpty() ? 'btn-outline-secondary' : 'btn-outline-primary')
+                                                        <div class="btn-group">
+                                                            <button class="btn {{ $btnClass }} btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                {{ $cellData }}
+                                                            </button>
+                                                            <ul class="dropdown-menu px-1">
+                                                                <li class="mb-1"><b>Actions</b></li>
+                                                                @if ($cellConnections->isEmpty())
+                                                                    <li class="mb-1">
+                                                                        @include('file_imports.partials.surname_store', [
+                                                                        'file' => $file,
+                                                                        'surname' => $cellData,
+                                                                        'redirect' => 'file_imports.show'])
+                                                                    </li>
+                                                                @endif
+                                                                <li>
+                                                                    @include('file_imports.partials.surname_alt_store', [
+                                                                        'file' => $file,
+                                                                        'surname' => $cellData,
+                                                                        'redirect' => 'file_imports.show'])
+                                                                </li class="mb-1">
+                                                                @if (!$cellConnections->isEmpty())
+                                                                    <li class="mb-1"><hr class="dropdown-divider"></li>
+                                                                    <li class="mb-1"><b>Surname{{ $cellConnections->count() > 1 ? "s" : "" }}</b></li>
+                                                                    @foreach($cellConnections as $cellConnection)
+                                                                        <li class="mb-1 text-nowrap">
+                                                                            {{ $cellConnection->surname }} (ID: {{ $cellConnection->surname_id }})
+                                                                            @if (!empty($cellConnection->canonical_surname))
+                                                                                -> {{ $cellConnection->canonical_surname }} (ID: {{ $cellConnection->canonical_surname_id }})
+                                                                            @endif
+                                                                        </li>
+                                                                    @endforeach
+                                                                @endif
+                                                            </ul>
+                                                        </div>
                                                     @else
-                                                        @foreach($cellConnections as $cellConnection)
-                                                            <button class="btn btn-sm btn-secondary">{{ $cellConnection->surname }}</button>
-                                                        @endforeach
+                                                        {{ $cellData }}
                                                     @endif
                                                 @endif
                                             </div>
