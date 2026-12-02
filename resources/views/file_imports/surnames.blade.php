@@ -175,13 +175,11 @@
                                                 <td>{{ $candidate['connection_count'] }}</td>
                                                 <td>
                                                     <div class="d-flex flex-column gap-2">
-                                                        @include('file_imports.partials.surname_store', [
-                                                            'file' => $file,
+                                                        @include('surnames.partials.surname_store', [
                                                             'surname' => $candidate['surname'],
                                                             'redirect' => 'file_imports.surnames'])
 
-                                                        @include('file_imports.partials.surname_alt_store', [
-                                                            'file' => $file,
+                                                        @include('surnames.partials.surname_alt_store', [
                                                             'surname' => $candidate['surname'],
                                                             'redirect' => 'file_imports.surnames'])
                                                     </div>
@@ -275,8 +273,7 @@
                                                 <td>{{ $surname->canonical_surname_id ? $surname->canonical_surname : '—' }}</td>
                                                 <td>
                                                     @if ($surname->canonical_surname_id)
-                                                        @include('file_imports.partials.surname_alt_store', [
-                                                            'file' => $file,
+                                                        @include('surnames.partials.surname_alt_store', [
                                                             'surname' => $surname->surname,
                                                             'redirect' => 'file_imports.surnames'])
                                                     @endif

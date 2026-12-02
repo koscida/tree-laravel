@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FileRow extends Model
 {
@@ -28,5 +29,10 @@ class FileRow extends Model
     public function fileUpload(): BelongsTo
     {
         return $this->belongsTo(FileUpload::class);
+    }
+
+    public function fileConnections(): HasMany
+    {
+        return $this->hasMany(FileConnection::class);
     }
 }

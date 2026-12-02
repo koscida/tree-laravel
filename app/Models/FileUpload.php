@@ -46,6 +46,15 @@ class FileUpload extends Model
         return $this->hasMany(FileMapping::class);
     }
 
+    public function fileConnections(): array
+    {
+        $connections = [];
+        foreach(($this->fileRows())->get() as $fileRow) {
+            $connections = array_merge($connections, [...$fileRow->fileConnections()->get()]);
+        }
+        return $connections;
+    }
+
     /**
      * Return the upload for a valid id, or the message explaining why it is invalid.
      */
@@ -90,5 +99,13 @@ class FileUpload extends Model
         }
 
         return strcmp($digits, $max) <= 0;
+    }
+
+    public static function parsedFiles()
+    {
+        return FileUpload::where('is_parsed', true)
+            ->where('is_mapped', true)
+            ->orderByDesc('created_at')
+            ->get();
     }
 }

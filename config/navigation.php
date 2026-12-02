@@ -16,7 +16,8 @@
 */
 
 return [
-    ['label' => 'Imports', 'route' => 'file_imports.index', 'active' => 'file_imports.*'],
+    ['label' => 'Surnames', 'route' => 'surnames.index', 'active' => 'surnames.*'],
     ['label' => 'Files', 'route' => 'files.index', 'active' => 'files.*'],
+    ['label' => 'Imports', 'route' => 'file_imports.index', 'active' => 'file_imports.*'],
     ['label' => 'Settings', 'route' => 'file_settings.index', 'active' => 'file_settings.*'],
 ];

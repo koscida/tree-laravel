@@ -1,4 +1,4 @@
-<form method="POST" action="{{ route('file_imports.surname_store', $file) }}">
+<form method="POST" action="{{ route('surnames.store') }}">
     @csrf
     <input type="hidden" name="action" value="alternative">
     <input type="hidden" name="redirect" value="{{ $redirect }}">

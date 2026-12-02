@@ -6,6 +6,7 @@ use App\Http\Controllers\FileRowController;
 use App\Http\Controllers\FileUploadController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SurnamesController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -25,3 +26,6 @@ Route::post('/file_imports/{fileUploadId}/surnames', [FileImportController::clas
 Route::get('/file_imports/{fileUploadId}/families', [FileImportController::class, 'families'])->name('file_imports.families');
 
 Route::get('/file_settings', [SettingsController::class, 'index'])->name('file_settings.index');
+
+Route::get('/surnames', [SurnamesController::class, 'index'])->name('surnames.index');
+Route::post('/surnames/store', [SurnamesController::class, 'store'])->name('surnames.store');

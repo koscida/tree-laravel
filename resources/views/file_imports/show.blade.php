@@ -298,18 +298,16 @@
                                                                 <li class="mb-1"><b>Actions</b></li>
                                                                 @if ($cellConnections->isEmpty())
                                                                     <li class="mb-1">
-                                                                        @include('file_imports.partials.surname_store', [
-                                                                        'file' => $file,
-                                                                        'surname' => $cellData,
-                                                                        'redirect' => 'file_imports.show'])
+                                                                        @include('surnames.partials.surname_store', [
+                                                                            'surname' => $cellData,
+                                                                            'redirect' => 'file_imports.show'])
                                                                     </li>
                                                                 @endif
                                                                 <li>
-                                                                    @include('file_imports.partials.surname_alt_store', [
-                                                                        'file' => $file,
+                                                                    @include('surnames.partials.surname_alt_store', [
                                                                         'surname' => $cellData,
                                                                         'redirect' => 'file_imports.show'])
-                                                                </li class="mb-1">
+                                                                </li>
                                                                 @if (!$cellConnections->isEmpty())
                                                                     <li class="mb-1"><hr class="dropdown-divider"></li>
                                                                     <li class="mb-1"><b>Surname{{ $cellConnections->count() > 1 ? "s" : "" }}</b></li>
