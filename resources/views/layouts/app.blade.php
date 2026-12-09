@@ -40,7 +40,7 @@
             @foreach (['status' => 'success', 'error' => 'danger'] as $key => $style)
                 @if (session($key))
                     <div class="container-fluid pt-3">
-                        <div class="alert alert-{{ $style }} alert-dismissible fade show" role="alert">
+                        <div class="alert alert-{{ $style }} alert-dismissible fade show mb-0" role="alert">
                             {{ session($key) }}
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
@@ -56,6 +56,8 @@
                 {{ config('app.name', 'Laravel') }} &middot; {{ date('Y') }}
             </div>
         </footer>
+
+        <script src="https://cdn.jsdelivr.net/npm/masonry-layout@4.2.2/dist/masonry.pkgd.min.js" integrity="sha384-GNFwBvfVxBkLMJpYMOABq3c+d3KnQxudP/mGPkzpZSTYykLBNsZEnG2D9G/X/+7D" crossorigin="anonymous" async></script>
 
         @stack('scripts')
     </body>

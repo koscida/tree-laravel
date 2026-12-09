@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\ModelHelper;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -49,9 +50,10 @@ class FileUpload extends Model
     public function fileConnections(): array
     {
         $connections = [];
-        foreach(($this->fileRows())->get() as $fileRow) {
+        foreach (($this->fileRows())->get() as $fileRow) {
             $connections = array_merge($connections, [...$fileRow->fileConnections()->get()]);
         }
+
         return $connections;
     }
 
@@ -64,7 +66,7 @@ class FileUpload extends Model
             return 'The file upload id must be numeric.';
         }
 
-        if (! self::isValidId($fileUploadId)) {
+        if (! ModelHelper::isValidId($fileUploadId)) {
             return 'The file upload id format must be valid.';
         }
 
@@ -75,30 +77,6 @@ class FileUpload extends Model
         }
 
         return $file;
-    }
-
-    /**
-     * Ids are plain positive integers that fit a signed 64-bit primary key.
-     */
-    private static function isValidId(string $value): bool
-    {
-        if (preg_match('/^[0-9]+$/', $value) !== 1) {
-            return false;
-        }
-
-        $digits = ltrim($value, '0');
-
-        if ($digits === '') {
-            return true;
-        }
-
-        $max = (string) PHP_INT_MAX;
-
-        if (strlen($digits) !== strlen($max)) {
-            return strlen($digits) < strlen($max);
-        }
-
-        return strcmp($digits, $max) <= 0;
     }
 
     public static function parsedFiles()

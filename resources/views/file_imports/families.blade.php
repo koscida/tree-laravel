@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Imports')
+@section('title', 'Families')
 
 @section('content')
     <div class="container-fluid py-3">
