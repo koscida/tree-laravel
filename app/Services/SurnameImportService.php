@@ -19,7 +19,7 @@ class SurnameImportService
 
     private const SURNAME_NAME_PART_KEYS = ['last_name', 'last_name_standard'];
 
-    public function import(array $spellings, ?Surname $canonical = null, ?FileUpload $fileUpload = null)
+    public function import(array $spellings, ?Surname $canonical = null, ?FileUpload $fileUpload = null, string $matchMethod = 'manual')
     {
         // If single file, store as array
         $files = $fileUpload == null ? FileUpload::parsedFiles() : [$fileUpload];
@@ -66,11 +66,11 @@ class SurnameImportService
 
         $newConnections = 0;
 
-        DB::transaction(function () use ($matches, $spellings, $canonical, &$newConnections): void {
+        DB::transaction(function () use ($matches, $spellings, $canonical, &$newConnections, $matchMethod): void {
             foreach ($matches as $fileMatches) {
                 foreach ($spellings as $spelling) {
                     if (isset($fileMatches[$spelling])) {
-                        $newConnections += $this->importSurname($fileMatches[$spelling], $spelling, $canonical);
+                        $newConnections += $this->importSurname($fileMatches[$spelling], $spelling, $canonical, $matchMethod);
                     }
                 }
             }
@@ -138,7 +138,7 @@ class SurnameImportService
     /**
      * @param  array{row_numbers: array<int, int>, cells: list<array{file_row_id: int, file_mapping_id: int, row_number: int}>}  $match
      */
-    private function importSurname(array $match, string $spelling, ?Surname $canonical): int
+    private function importSurname(array $match, string $spelling, ?Surname $canonical, string $matchMethod = 'manual'): int
     {
         // Check for existing surname
         $isNew = false;
@@ -165,7 +165,7 @@ class SurnameImportService
             ]);
         }
         // If alt turning canon
-        if(!$canonical && $surname->canonical_surname_id != null) {
+        if (! $canonical && $surname->canonical_surname_id != null) {
             // Update surname's canonical_surname_id
             $surname->update([
                 'canonical_surname_id' => null,
@@ -192,7 +192,7 @@ class SurnameImportService
                 'file_mapping_id' => $cell['file_mapping_id'],
                 'connection_kind' => 'surname',
                 'surname_id' => $surname->id,
-            ], ['match_method' => 'manual']);
+            ], ['match_method' => $matchMethod]);
 
             if ($connection->wasRecentlyCreated) {
                 $newConnections++;
@@ -291,10 +291,33 @@ class SurnameImportService
                 }
 
                 return $surnames;
-            });
+            }, []);
         }
 
         return $importedSurnames;
+    }
+
+    public static function getUnMatchedSpellings(array|Collection $files): Collection|array
+    {
+        $importer = new SurnameImportService;
+
+        // Get unmatched surnames
+        $unmatchedSpellings = [];
+        $matches = $importer->getFileSurnameMatches($files);
+
+        foreach ($matches as $fileMatches) {
+            $spellings = array_keys($fileMatches);
+
+            foreach ($spellings as $spelling) {
+                // If spelling is not in Surnames
+                $existing = Surname::where('surname', $spelling)->first();
+                if (empty($existing)) {
+                    $unmatchedSpellings[] = $spelling;
+                }
+            }
+        }
+
+        return $unmatchedSpellings;
     }
 
     /**

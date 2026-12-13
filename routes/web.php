@@ -27,7 +27,8 @@ Route::get('/file_imports', [FileImportController::class, 'index'])->name('file_
 Route::get('/file_imports/{fileUploadId}', [FileImportController::class, 'show'])->name('file_imports.show');
 // Surnames
 Route::get('/file_imports/{fileUploadId}/surnames', [FileImportController::class, 'surnames'])->name('file_imports.surnames');
-Route::get('/file_imports/{fileUploadId}/surnames/steps/{stepId}', [FileImportController::class, 'surnamesStep'])->name('file_imports.surnames_step');
+Route::post('/file_imports/{fileUploadId}/surnames/steps/store', [FileImportController::class, 'storeSurnamesStep'])->name('file_imports.store_surnames_steps');
+Route::get('/file_imports/{fileUploadId}/surnames/steps/{stepId}', [FileImportController::class, 'surnamesStep'])->name('file_imports.surnames_steps');
 // Families
 Route::get('/file_imports/{fileUploadId}/families', [FileImportController::class, 'families'])->name('file_imports.families');
 

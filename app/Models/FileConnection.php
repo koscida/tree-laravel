@@ -13,7 +13,7 @@ class FileConnection extends Model
     protected $fillable = [
         'file_row_id',
         'file_mapping_id',
-        'match_method',
+        'match_method', // auto | manual
         'connection_kind',
         'surname_id',
     ];

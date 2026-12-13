@@ -37,29 +37,26 @@
     }
     @endphp
     <div class="container-fluid py-3">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item">
-                    <a href="{{ route('file_imports.index') }}">File Imports</a>
-                </li>
-                <li class="breadcrumb-item">
-                    <a href="{{ route('file_imports.show', [ 'fileUploadId' => $file->id ]) }}">{{ $file->filename }}</a>
-                </li>
-                <li class="breadcrumb-item active" aria-current="page">Import Surnames</li>
-            </ol>
+        <nav aria-label="breadcrumb" class="row">
+            <div class="col-md-6">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item">
+                        <a href="{{ route('file_imports.index') }}">File Imports</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a href="{{ route('file_imports.show', [ 'fileUploadId' => $file->id ]) }}">{{ $file->filename }}</a>
+                    </li>
+                    <li class="breadcrumb-item active" aria-current="page">Import Surnames</li>
+                </ol>
+            </div>
+            <div class="col-md-6">
+                @include('file_imports.partials.import_surnames_steps', [
+                    'file' => $file
+                ])
+            </div>
         </nav>
 
         <h1 class="h3 mb-4">Import Surnames</h1>
-
-        @if ($errors->any())
-            <div class="alert alert-danger">
-                <ul class="mb-0">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
 
         <div class="row g-2 mb-2">
             <div class="col-lg-6">

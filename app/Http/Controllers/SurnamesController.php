@@ -142,7 +142,7 @@ class SurnamesController extends Controller
             $canonical = Surname::find((int) $validated['canonical_id']);
         }
 
-        $importRes = $importer->import($spellings, $canonical, $file);
+        $importRes = $importer->import($spellings, $canonical, $file, 'manual');
 
         $newConnections = 0;
         if (is_string($importRes)) {
