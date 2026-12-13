@@ -43,15 +43,15 @@
             <br/>
 
             @if($unmatchedSpellingsCount > 0)
-            <form id="surname-import-form" method="post" action="{!! route('file_imports.store_surnames_steps', ['fileUploadId' => $file->id, 'stepId' => 1]) !!}">
-                @csrf
-                <input type="hidden" name="step" value="1"/>
-                <input type="hidden" name="action" value="import_all_surnames"/>
-                <button id="surname-import-button" type="submit" class="btn btn-primary">Import remaining {{ $unmatchedSpellingsCount }} surnames</button>
-            </form>
+                <form id="surname-import-form" method="post" action="{!! route('file_imports.store_surnames_steps', ['fileUploadId' => $file->id, 'stepId' => 1]) !!}">
+                    @csrf
+                    <input type="hidden" name="step" value="1"/>
+                    <input type="hidden" name="action" value="import_all_surnames"/>
+                    <button id="surname-import-button" type="submit" class="btn btn-primary">Import remaining {{ $unmatchedSpellingsCount }} surnames</button>
+                </form>
 
-            <!-- Status/progress messages from the AJAX import requests. -->
-            <div id="surname-import-results" class="mt-3" aria-live="polite"></div>
+                <!-- Status/progress messages from the AJAX import requests. -->
+                <div id="surname-import-results" class="mt-3" aria-live="polite"></div>
             @endif
         </div>
 
@@ -71,6 +71,10 @@
             const button = document.getElementById('surname-import-button');
             const results = document.getElementById('surname-import-results');
 
+
+            continuousFetch(form, button, results)
+
+            /*
             // Append a single progress/status message line.
             function addMessage(message, type) {
                 const line = document.createElement('div');
@@ -160,6 +164,7 @@
                 results.innerHTML = '';
                 submitBatch();
             });
+            */
         });
     </script>
 @endpush

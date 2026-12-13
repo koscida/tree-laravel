@@ -187,18 +187,19 @@ class FileImportController extends Controller
                     $altSurnames[$surname->canonical_surname_id][] = $surname;
                 }
             }
-
             ksort($primarySurnames);
 
-            Log::debug("fileimport", [
-                'primarySurnames' => $primarySurnames,
-                'altSurnames' => $altSurnames,
-            ]);
-
+            $primaryDups = 0;
+            foreach ($primarySurnames as $surnames) {
+                if(count($surnames) > 1) {
+                    $primaryDups++;
+                }
+            }
             // Import all surnames
             return view('file_imports.surnames_step_2', [
                 'file' => $file,
                 'primarySurnames' => $primarySurnames,
+                'primaryDups' => $primaryDups,
                 'altSurnames' => $altSurnames,
             ]);
         }
@@ -220,7 +221,7 @@ class FileImportController extends Controller
 
         // Validate the incoming step/action fields.
         $rules = [
-            'action' => ['required', 'in:import_all_surnames'],
+            'action' => ['required', 'in:import_all_surnames,reduce_duplicates'],
             'step' => ['required', 'integer', 'min:1', 'max:2'],
         ];
         $validator = Validator::make($request->all(), $rules);
@@ -233,68 +234,191 @@ class FileImportController extends Controller
         }
         $validated = $validator->validated();
 
-        // Only step 1 import is handled by this endpoint.
-        if ($validated['step'] != 1 || $validated['action'] !== 'import_all_surnames') {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Invalid action.',
-            ], 422);
-        }
+        // Steps
+        $stepId = $validated['step'];
 
-        // Import a batch of unmatched surnames (max 10 per request).
-        $importer = new SurnameImportService;
-        $unmatchedSpellings = SurnameImportService::getUnMatchedSpellings([$file]);
-        $total = count($unmatchedSpellings);
-        $newConnections = 0;
-        $processed = 0;
+        // Step 1: Import all surnames
+        if ($stepId == 1 && $validated['action'] == 'import_all_surnames') {
+            // Import a batch of unmatched surnames (max 10 per request).
+            $importer = new SurnameImportService;
+            $unmatchedSpellings = SurnameImportService::getUnMatchedSpellings([$file]);
+            $total = count($unmatchedSpellings);
+            $newConnections = 0;
+            $processed = 0;
 
-        foreach ($unmatchedSpellings as $spelling) {
-            // Stop after 10 surnames so the request stays within timeout limits.
-            if ($processed >= 10) {
-                break;
+            foreach ($unmatchedSpellings as $spelling) {
+                // Stop after 10 surnames so the request stays within timeout limits.
+                if ($processed >= 10) {
+                    break;
+                }
+
+                $importRes = $importer->import([$spelling], null, $file, 'auto');
+
+                // If the service reports an error, return it to the client.
+                if (is_string($importRes)) {
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => $importRes,
+                        'processed' => $processed,
+                        'remaining' => $total - $processed,
+                        'total' => $total,
+                    ]);
+                }
+
+                $newConnections += $importRes;
+                $processed++;
             }
 
-            $importRes = $importer->import([$spelling], null, $file, 'auto');
+            // Recompute remaining unmatched surnames after this batch.
+            $remainingSpellings = SurnameImportService::getUnMatchedSpellings([$file]);
+            $remaining = count($remainingSpellings);
+            $isDone = $remaining === 0;
+            $status = $isDone ? 'done' : 'pending';
+            $message = 'Imported '.$processed.' surnames with '.$newConnections.' new connections.'
+                .($status == 'pending' ? (' ('.$remaining.' remaining)') : '');
 
-            // If the service reports an error, return it to the client.
-            if (is_string($importRes)) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => $importRes,
-                    'processed' => $processed,
-                    'remaining' => $total - $processed,
-                    'total' => $total,
+            // Build the JSON response, including the next step URL when done.
+            $response = [
+                'status' => $status,
+                'message' => $message,
+                'processed' => $processed,
+                'remaining' => $remaining,
+                'total' => $total,
+            ];
+
+            if ($isDone) {
+                $response['next_url'] = route('file_imports.surnames_steps', [
+                    'fileUploadId' => $file->id,
+                    'stepId' => $stepId + 1,
                 ]);
             }
 
-            $newConnections += $importRes;
-            $processed++;
-        }
+            return response()->json($response);
+        } else if ($stepId == 2 && $validated['action'] == 'reduce_duplicates') {
+            $importedSurnames = SurnameImportService::getSurnameImports([$file], null);
 
-        // Recompute remaining unmatched surnames after this batch.
-        $remainingSpellings = SurnameImportService::getUnMatchedSpellings([$file]);
-        $remaining = count($remainingSpellings);
-        $isDone = $remaining === 0;
-        $status = $isDone ? 'done' : 'pending';
-        $message = 'Imported '.$processed.' surnames with '.$newConnections.' new connections.';
+            // Get primary surnames by metaphone
+            $primarySurnames = [];
+            $altSurnames = [];
+            foreach($importedSurnames as $surname) {
+                if($surname->canonical_surname_id == null) {
+                    // Primary
+                    if(! array_key_exists($surname->metaphone, $primarySurnames)) {
+                        $primarySurnames[$surname->metaphone] = [];
+                    }
+                    $primarySurnames[$surname->metaphone][] = $surname;
+                } else {
+                    // Alt
+                    if(! array_key_exists($surname->canonical_surname_id, $altSurnames)) {
+                        $altSurnames[$surname->canonical_surname_id] = [];
+                    }
+                    $altSurnames[$surname->canonical_surname_id][] = $surname;
+                }
+            }
 
-        // Build the JSON response, including the next step URL when done.
-        $response = [
-            'status' => $status,
-            'message' => $message,
-            'processed' => $processed,
-            'remaining' => $remaining,
-            'total' => $total,
-        ];
-
-        if ($isDone) {
-            $response['next_url'] = route('file_imports.surnames_steps', [
-                'fileUploadId' => $file->id,
-                'stepId' => 2,
+            Log::debug("con", [
+                'primarySurnames' => count($primarySurnames),
+                'altSurnames' => count($altSurnames),
             ]);
-        }
 
-        return response()->json($response);
+            // Save
+            $touched = 0;
+            $processed = 0;
+            $altsAdded = 0;
+            $importLimit = 20;
+
+            // Save one primary per metaphone
+            foreach($primarySurnames as $surnames) {
+                $touched++;
+
+                // Stop after 50 surnames so the request stays within timeout limits.
+                if ($processed >= $importLimit) {
+                    break;
+                }
+                // If only 1 surname for metaphone, skip
+                if(count($surnames) <= 1) {
+                    continue;
+                }
+
+                Log::debug("new metaphone", ['surnames count' => count($surnames)]);
+
+                // Primary for this metaphone
+                $metaphonePrimary = null;
+
+                // Collect all primaries with alts
+                $primariesWithAlts = [];
+                foreach($surnames as $surname) {
+                    if(count($altSurnames[$surname->id] ?? []) > 0) {
+                        $primariesWithAlts[] = $surname;
+                    }
+                }
+
+                // If more than one primary with alts, skip auto-match
+                if(count($primariesWithAlts) > 1) {
+                    Log::debug("more than 1 primary with alts");
+                    continue;
+                }
+                // If only 1 primary with alt, mark as primary
+                else if(count($primariesWithAlts) == 1) {
+                    $metaphonePrimary = $primariesWithAlts[0];
+                } else {
+                    // Find surname with most connections
+                    foreach($surnames as $surname) {
+                        if($metaphonePrimary == null || $surname->connection_count > $metaphonePrimary->connection_count) {
+                            $metaphonePrimary = $surname;
+                        }
+                    }
+                }
+
+                Log::debug("primary surname", ['metaphonePrimary'=>$metaphonePrimary]);
+
+                // Update remaining as alts
+                foreach($surnames as $surname) {
+                    // Skip primary surname
+                    if($surname->id == $metaphonePrimary->id) {
+                        continue;
+                    }
+                    $s = Surname::find($surname->id);
+                    if($s) {
+                        Log::debug("alt surname", ['s'=>$s]);
+                        // Update alts
+                        $s->update([
+                            'canonical_surname_id' => $metaphonePrimary->id
+                        ]);
+                        $altsAdded++;
+                    }
+                }
+                $processed++;
+
+            }
+
+            // Recompute remaining unmatched surnames after this batch.
+            $remaining = count($primarySurnames) - $importLimit;
+            $isDone = $remaining <= 0;
+            $status = $isDone ? 'done' : 'pending';
+            $message = 'Looked at '.$touched.' metaphones. Processed '.$processed.' duplicate metaphones, recuded '.$altsAdded.' surnames.';
+
+            // Build the JSON response, including the next step URL when done.
+            $response = [
+                'status' => $status,
+                'message' => $message,
+            ];
+
+            if ($isDone) {
+                $response['next_url'] = route('file_imports.surnames_steps', [
+                    'fileUploadId' => $file->id,
+                    'stepId' => $stepId + 1,
+                ]);
+            }
+
+            return response()->json($response);
+        }
+        // End of step-by-step
+
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Invalid action.',
+        ], 422);
     }
 
     public function families(Request $request, string $fileUploadId): View|RedirectResponse

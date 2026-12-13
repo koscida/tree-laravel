@@ -1,7 +1,7 @@
 @php
 $steps = [
     1 => "Import",
-    2 => "Dup Metaphones"
+    2 => "Reduce Duplicates"
 ];
 @endphp
 <div class="hstack gap-2 justify-content-end text-end">
