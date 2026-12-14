@@ -101,27 +101,30 @@ class SurnamesController extends Controller
         $importer = new SurnameImportService;
         $storeReq = new StoreSurnameRequest;
 
-        // Redirect
+        // Build the page to return to after the import attempt.
         $defaultRedirect = 'surnames.index';
-        $redirect = $request->__get('redirect') ?? $defaultRedirect;
-        $redirectData = $request->__get('redirectData') ?? null;
+        $redirect = $request->input('redirect') ?? $defaultRedirect;
+        $redirectData = $request->input('redirectData');
 
-        $fileUploadId = $request->__get('fileUploadId') ?? null;
+        // Normalise the route parameters so one value and named parameters are handled alike.
+        $redirectParams = $redirectData !== null ? (array) $redirectData : [];
+
+        $fileUploadId = $request->input('fileUploadId') ?? null;
 
         $file = null;
-        if ($redirectData) {
-            if ($fileUploadId) {
-                $file = FileUpload::findValid($fileUploadId);
-                if (is_string($file)) {
-                    return redirect()->route($defaultRedirect)->with('error', $file);
-                }
-                $redirectRoute = redirect()->route($redirect, $file);
-            } else {
-                $redirectRoute = redirect()->route($redirect, $redirectData);
+        if ($fileUploadId) {
+            $file = FileUpload::findValid($fileUploadId);
+            if (is_string($file)) {
+                return redirect()->route($defaultRedirect)->with('error', $file);
             }
-        } else {
-            $redirectRoute = redirect()->route($redirect);
+
+            // Fall back to the file itself when the caller sent no explicit route parameters.
+            if ($redirectParams === []) {
+                $redirectParams = [$file];
+            }
         }
+
+        $redirectRoute = redirect()->route($redirect, $redirectParams);
 
         // Validate
         $validator = Validator::make($request->all(), $storeReq->rules());

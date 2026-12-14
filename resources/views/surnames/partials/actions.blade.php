@@ -7,13 +7,15 @@
         <li class="p-1">
             @include('surnames.partials.surname_store', [
                 'surname' => $surname['surname'],
-                'redirect' => $redirect
+                'redirect' => $redirect,
+                'redirectData' => $redirectData ?? null
             ])
         </li>
         <li class="p-1">
             @include('surnames.partials.surname_alt_store', [
                 'surname' => $surname['surname'],
                 'redirect' => $redirect,
+                'redirectData' => $redirectData ?? null,
                 'canonical_surname_id' => $canonical_surname_id ?? null
             ])
         </li>

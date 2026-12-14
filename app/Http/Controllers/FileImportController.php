@@ -174,14 +174,14 @@ class FileImportController extends Controller
         } elseif ($stepId == 2) {
             $primarySurnames = [];
             $altSurnames = [];
-            foreach($importedSurnames as $surname) {
-                if($surname->canonical_surname_id == null) {
-                    if(! array_key_exists($surname->metaphone, $primarySurnames)) {
+            foreach ($importedSurnames as $surname) {
+                if ($surname->canonical_surname_id == null) {
+                    if (! array_key_exists($surname->metaphone, $primarySurnames)) {
                         $primarySurnames[$surname->metaphone] = [];
                     }
                     $primarySurnames[$surname->metaphone][] = $surname;
                 } else {
-                    if(! array_key_exists($surname->canonical_surname_id, $altSurnames)) {
+                    if (! array_key_exists($surname->canonical_surname_id, $altSurnames)) {
                         $altSurnames[$surname->canonical_surname_id] = [];
                     }
                     $altSurnames[$surname->canonical_surname_id][] = $surname;
@@ -191,16 +191,114 @@ class FileImportController extends Controller
 
             $primaryDups = 0;
             foreach ($primarySurnames as $surnames) {
-                if(count($surnames) > 1) {
+                if (count($surnames) > 1) {
                     $primaryDups++;
                 }
             }
-            // Import all surnames
+
+            // Reduce duplicate metaphones
             return view('file_imports.surnames_step_2', [
                 'file' => $file,
                 'primarySurnames' => $primarySurnames,
                 'primaryDups' => $primaryDups,
                 'altSurnames' => $altSurnames,
+            ]);
+        } elseif ($stepId == 3) {
+            $primarySurnames = [];
+            foreach ($importedSurnames as $surname) {
+                if ($surname->canonical_surname_id == null) {
+                    $primarySurnames[$surname->surname] = $surname;
+                }
+            }
+
+            // Sort spellings
+            ksort($primarySurnames);
+
+            $matches = [];
+
+            // Calculate similar matches for each surname
+            foreach ($primarySurnames as $primarySpelling => $primarySurname) {
+                $primaryMatches = [];
+                foreach ($primarySurnames as $matchSpelling => $matchSurname) {
+                    // skip this spelling
+                    if ($primarySpelling == $matchSpelling) {
+                        continue;
+                    }
+                    // Get match rating
+                    $similarity = similar_text($primarySpelling, $matchSpelling, $perc);
+
+                    // Add as match if potential
+                    if ($similarity >= 5 && $perc >= 85) {
+                        $primaryMatches[$matchSpelling] = [
+                            'similarity' => $similarity,
+                            'percentage' => $perc,
+                            'surname' => $matchSurname,
+                        ];
+                    }
+                }
+
+                // Check alts
+                if (count($primaryMatches) >= 1) {
+                    // If any alts, store
+                    $matches[$primarySpelling] = $primaryMatches;
+                } else {
+                    // Else, unset primary
+                    unset($primarySurnames[$primarySpelling]);
+                }
+            }
+
+            // Get closed groupings
+            $closedGroups = [];
+            $closedGroupDups = [];
+            $openMatches = [];
+            foreach ($matches as $primarySpelling => $primaryMatches) {
+                // Check if spelling has already been processed
+                if (in_array($primarySpelling, $closedGroups)
+                    || in_array($primarySpelling, $closedGroupDups)
+                    || in_array($primarySpelling, $openMatches)) {
+                    continue;
+                }
+
+                // Get match group for this surname
+                $primaryMatchSpellings = array_keys($primaryMatches);
+                $group = array_merge([$primarySpelling], $primaryMatchSpellings);
+
+                $closedGroupCount = 0;
+
+                // Check if all matches have same match group
+                foreach ($primaryMatchSpellings as $matchSpelling) {
+                    // If match in the list of matches
+                    if (array_key_exists($matchSpelling, $matches)) {
+                        // Get the match's matches
+                        $matchMatchSpellings = array_keys($matches[$matchSpelling]);
+                        $subGroup = array_merge([$matchSpelling], $matchMatchSpellings);
+
+                        // Check if matches are the same
+                        if (count(array_diff($group, $subGroup)) == 0 && count(array_diff($subGroup, $group)) == 0) {
+                            $closedGroupCount++;
+                        }
+                    }
+                }
+
+                if ($closedGroupCount == count($primaryMatchSpellings)) {
+                    // Closed group found, add primary and dups
+                    $closedGroups[] = $primarySpelling;
+                    $closedGroupDups += $primaryMatchSpellings;
+                } else {
+                    // Open group found, add as open match
+                    $openMatches[] = $primarySpelling;
+                    $openMatches += $primaryMatchSpellings;
+                }
+            }
+
+            // Reduce duplicate spellings
+            return view('file_imports.surnames_step_3', [
+                'file' => $file,
+                'stepId' => $stepId,
+                'primarySurnames' => $primarySurnames,
+                'matches' => $matches,
+                'closedGroups' => $closedGroups,
+                'closedGroupDups' => $closedGroupDups,
             ]);
         }
 
@@ -294,29 +392,29 @@ class FileImportController extends Controller
             }
 
             return response()->json($response);
-        } else if ($stepId == 2 && $validated['action'] == 'reduce_duplicates') {
+        } elseif ($stepId == 2 && $validated['action'] == 'reduce_duplicates') {
             $importedSurnames = SurnameImportService::getSurnameImports([$file], null);
 
             // Get primary surnames by metaphone
             $primarySurnames = [];
             $altSurnames = [];
-            foreach($importedSurnames as $surname) {
-                if($surname->canonical_surname_id == null) {
+            foreach ($importedSurnames as $surname) {
+                if ($surname->canonical_surname_id == null) {
                     // Primary
-                    if(! array_key_exists($surname->metaphone, $primarySurnames)) {
+                    if (! array_key_exists($surname->metaphone, $primarySurnames)) {
                         $primarySurnames[$surname->metaphone] = [];
                     }
                     $primarySurnames[$surname->metaphone][] = $surname;
                 } else {
                     // Alt
-                    if(! array_key_exists($surname->canonical_surname_id, $altSurnames)) {
+                    if (! array_key_exists($surname->canonical_surname_id, $altSurnames)) {
                         $altSurnames[$surname->canonical_surname_id] = [];
                     }
                     $altSurnames[$surname->canonical_surname_id][] = $surname;
                 }
             }
 
-            Log::debug("con", [
+            Log::debug('con', [
                 'primarySurnames' => count($primarySurnames),
                 'altSurnames' => count($altSurnames),
             ]);
@@ -328,7 +426,7 @@ class FileImportController extends Controller
             $importLimit = 20;
 
             // Save one primary per metaphone
-            foreach($primarySurnames as $surnames) {
+            foreach ($primarySurnames as $surnames) {
                 $touched++;
 
                 // Stop after 50 surnames so the request stays within timeout limits.
@@ -336,54 +434,55 @@ class FileImportController extends Controller
                     break;
                 }
                 // If only 1 surname for metaphone, skip
-                if(count($surnames) <= 1) {
+                if (count($surnames) <= 1) {
                     continue;
                 }
 
-                Log::debug("new metaphone", ['surnames count' => count($surnames)]);
+                Log::debug('new metaphone', ['surnames count' => count($surnames)]);
 
                 // Primary for this metaphone
                 $metaphonePrimary = null;
 
                 // Collect all primaries with alts
                 $primariesWithAlts = [];
-                foreach($surnames as $surname) {
-                    if(count($altSurnames[$surname->id] ?? []) > 0) {
+                foreach ($surnames as $surname) {
+                    if (count($altSurnames[$surname->id] ?? []) > 0) {
                         $primariesWithAlts[] = $surname;
                     }
                 }
 
                 // If more than one primary with alts, skip auto-match
-                if(count($primariesWithAlts) > 1) {
-                    Log::debug("more than 1 primary with alts");
+                if (count($primariesWithAlts) > 1) {
+                    Log::debug('more than 1 primary with alts');
+
                     continue;
                 }
                 // If only 1 primary with alt, mark as primary
-                else if(count($primariesWithAlts) == 1) {
+                elseif (count($primariesWithAlts) == 1) {
                     $metaphonePrimary = $primariesWithAlts[0];
                 } else {
                     // Find surname with most connections
-                    foreach($surnames as $surname) {
-                        if($metaphonePrimary == null || $surname->connection_count > $metaphonePrimary->connection_count) {
+                    foreach ($surnames as $surname) {
+                        if ($metaphonePrimary == null || $surname->connection_count > $metaphonePrimary->connection_count) {
                             $metaphonePrimary = $surname;
                         }
                     }
                 }
 
-                Log::debug("primary surname", ['metaphonePrimary'=>$metaphonePrimary]);
+                Log::debug('primary surname', ['metaphonePrimary' => $metaphonePrimary]);
 
                 // Update remaining as alts
-                foreach($surnames as $surname) {
+                foreach ($surnames as $surname) {
                     // Skip primary surname
-                    if($surname->id == $metaphonePrimary->id) {
+                    if ($surname->id == $metaphonePrimary->id) {
                         continue;
                     }
                     $s = Surname::find($surname->id);
-                    if($s) {
-                        Log::debug("alt surname", ['s'=>$s]);
+                    if ($s) {
+                        Log::debug('alt surname', ['s' => $s]);
                         // Update alts
                         $s->update([
-                            'canonical_surname_id' => $metaphonePrimary->id
+                            'canonical_surname_id' => $metaphonePrimary->id,
                         ]);
                         $altsAdded++;
                     }

@@ -51,7 +51,10 @@
                                 </div>
 
                                 <input type="hidden" name="redirect" value="{{ $redirect }}">
-                                <input type="hidden" name="redirectData" value="{{ $redirectData ?? null }}">
+                                {{-- Submit each route parameter separately so routes with multiple parameters can be rebuilt. --}}
+                                @foreach ((array) ($redirectData ?? []) as $redirectParamKey => $redirectParamValue)
+                                    <input type="hidden" name="redirectData[{{ $redirectParamKey }}]" value="{{ $redirectParamValue }}">
+                                @endforeach
                                 <input type="hidden" name="fileUploadId" value="{!! (isset($file) && $file !== null ? $file->id : null) !!}">
 
                             </div>

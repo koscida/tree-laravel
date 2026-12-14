@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Import Surnames - Step 1')
+@section('title', 'Import Surnames - Step 2')
 
 @section('content')
     @php
