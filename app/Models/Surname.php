@@ -53,7 +53,40 @@ class Surname extends Model
 
     public static function cleanToAlpha(string $surname): string
     {
-        return strtolower(preg_replace('/[^\p{L}]/u', '', $surname));
+        // Standize to lowercase
+        $surname = strtolower($surname);
+
+        // Remove [sic]
+        $surname = preg_replace('[sic]', '', $surname);
+
+        // Try to split
+        foreach (['/', '?', ' '] as $delim) {
+            $parts = explode($delim, $surname);
+            if (count($parts) > 1) {
+                $surname = $parts[0];
+            }
+        }
+
+        // Remove anything inbetween symbols
+        $regex = [
+            '/\([^)]*\)/',      // parentheses
+            '/\[[^)]*\]/',      // square brackets
+            '/\{[^)]*\}/',      // curly brackets
+        ];
+        foreach ($regex as $reg) {
+            $newSurname = preg_replace($reg, '', $surname);
+            if ($newSurname != '') {
+                $surname = $newSurname;
+            }
+        }
+
+        // Replace all non-letter characters
+        $surname = preg_replace('/[^\p{L}]/u', '', $surname);
+
+        // Remove ending "in"
+        $surname = rtrim($surname, 'in');
+
+        return $surname;
     }
 
     public static function generatePhonetic(string $surname): array
@@ -72,5 +105,17 @@ class Surname extends Model
     public static function generateSoundex(string $surname): string
     {
         return soundex($surname);
+    }
+
+    public static function generateTextSimilar(string $surname, string $match): array
+    {
+        // Clean names
+        $surnameClean = Surname::cleanToAlpha($surname);
+        $matchClean = Surname::cleanToAlpha($match);
+
+        // Get similarity
+        $similarity = similar_text($surnameClean, $matchClean, $perc);
+
+        return [$similarity, $perc];
     }
 }

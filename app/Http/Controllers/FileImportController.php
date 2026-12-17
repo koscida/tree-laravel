@@ -140,7 +140,7 @@ class FileImportController extends Controller
         ]);
     }
 
-    public function surnamesStep(string $fileUploadId, string $stepId): View|RedirectResponse
+    public function surnamesStep(Request $request, string $fileUploadId, string $stepId): View|RedirectResponse
     {
         $file = FileUpload::findValid($fileUploadId);
         if (is_string($file)) {
@@ -154,8 +154,6 @@ class FileImportController extends Controller
 
         // Get surnames
         $importedSurnames = SurnameImportService::getSurnameImports([$file], null);
-
-        // Steps
 
         // Import all unmatched surnames
         if ($stepId == 1) {
@@ -204,10 +202,88 @@ class FileImportController extends Controller
                 'altSurnames' => $altSurnames,
             ]);
         } elseif ($stepId == 3) {
+            // Filters
+            $groupingStatus = $request->input('groupingStatus') ?? 'all';
+
+            $showNoMatches = $request->input('showNoMatches') ?? 1;
+            $includeAlts = $request->input('includeAlts') ?? 0;
+            $limitMatches = $request->input('limitMatches') ?? 0;
+
+            $simValueMin = $request->input('simValueMin') ?? 3;
+            $simValueMax = $request->input('simValueMax') ?? 15;
+
+            $simPercMin = $request->input('simPercMin') ?? 70;
+            $simPercMax = $request->input('simPercMax') ?? 100;
+
+            $primaryConnectionType = $request->input('primaryConnectionType') ?? 'self';
+            $matchConnectionType = $request->input('matchConnectionType') ?? 'self';
+
+            $primaryConnectionsMin = $request->input('primaryConnectionsMin') ?? 200;
+            $primaryConnectionsMax = $request->input('primaryConnectionsMax') ?? 3500;
+            $primaryConnectionsMaxRange = 0;
+
+            $matchConnectionsMin = $request->input('matchConnectionsMin') ?? 0;
+            $matchConnectionsMax = $request->input('matchConnectionsMax') ?? 200;
+            $matchConnectionsMaxRange = 0;
+
+            // Check connection type
+            $primaryConnVar = 'connection_count';
+            if ($primaryConnectionType == 'total') {
+                $primaryConnVar = 'total_connection_count';
+            }
+            $matchConnVar = 'connection_count';
+            if ($matchConnectionType == 'total') {
+                $matchConnVar = 'total_connection_count';
+            }
+
+            $findLowest = function($matches) {
+                $lowest = null;
+                foreach($matches as $matchKey => $match) {
+                    if($lowest == null) $lowest = $matchKey;
+
+                    if($match['percentage'] < $matches[$lowest]['percentage']) {
+                        $lowest = $matchKey;
+                    }
+                }
+                return $lowest;
+            };
+
+            // Get primary surnames
             $primarySurnames = [];
+            $matchSurnames = [];
             foreach ($importedSurnames as $surname) {
-                if ($surname->canonical_surname_id == null) {
+
+                // Add to primary surname
+                if ($surname->canonical_surname_id == null
+                        && ($primaryConnectionsMin <= $surname->$primaryConnVar)
+                        && ($primaryConnectionsMax >= $surname->$primaryConnVar)) {
                     $primarySurnames[$surname->surname] = $surname;
+                }
+
+                // Add to pimary matches
+                if ($surname->canonical_surname_id == null
+                        && ($matchConnectionsMin <= $surname->$matchConnVar)
+                        && ($matchConnectionsMax >= $surname->$matchConnVar)) {
+                    // Add as primary match
+                    $matchSurnames['primary'][$surname->surname] = $surname;
+                }
+
+                // Add as alt match
+                if ($surname->canonical_surname_id != null
+                        && ($matchConnectionsMin <= $surname->connection_count)
+                        && ($matchConnectionsMax >= $surname->connection_count)) {
+                    if($includeAlts == 1) {
+                        // Add as alt match
+                        $matchSurnames['alt'][$surname->surname] = $surname;
+                    }
+                }
+
+                // Find max connections range
+                if ($primaryConnectionsMaxRange < $surname->$primaryConnVar) {
+                    $primaryConnectionsMaxRange = $surname->$primaryConnVar;
+                }
+                if ($matchConnectionsMaxRange < $surname->$matchConnVar) {
+                    $matchConnectionsMaxRange = $surname->$matchConnVar;
                 }
             }
 
@@ -218,32 +294,68 @@ class FileImportController extends Controller
 
             // Calculate similar matches for each surname
             foreach ($primarySurnames as $primarySpelling => $primarySurname) {
-                $primaryMatches = [];
-                foreach ($primarySurnames as $matchSpelling => $matchSurname) {
-                    // skip this spelling
-                    if ($primarySpelling == $matchSpelling) {
-                        continue;
-                    }
-                    // Get match rating
-                    $similarity = similar_text($primarySpelling, $matchSpelling, $perc);
 
-                    // Add as match if potential
-                    if ($similarity >= 5 && $perc >= 85) {
-                        $primaryMatches[$matchSpelling] = [
-                            'similarity' => $similarity,
-                            'percentage' => $perc,
-                            'surname' => $matchSurname,
-                        ];
-                    }
-                }
+                foreach($matchSurnames as $matchKey => $matchKeySurnames) {
 
-                // Check alts
-                if (count($primaryMatches) >= 1) {
-                    // If any alts, store
-                    $matches[$primarySpelling] = $primaryMatches;
-                } else {
-                    // Else, unset primary
-                    unset($primarySurnames[$primarySpelling]);
+                    // Collect the primary matches
+                    $keyMatches = [];
+                    $lowestMatch = '';
+                    foreach ($matchKeySurnames as $matchSpelling => $matchSurname) {
+                        // skip this spelling
+                        if ($primarySpelling == $matchSpelling) {
+                            continue;
+                        }
+                        // skip if this is the alt's primary
+                        if($primarySurname->id == $matchSurname->canonical_surname_id) {
+                            continue;
+                        }
+
+                        // Get match rating
+                        [$similarity, $perc] = Surname::generateTextSimilar($primarySpelling, $matchSpelling);
+
+
+                        $withinRange = ($limitMatches == 0
+                            && $similarity >= $simValueMin && $similarity <= $simValueMax
+                            && $perc >= $simPercMin && $perc <= $simPercMax);
+
+                        $withinLimit = false;
+                        if ($limitMatches > 0) {
+                            // If first, set lowest limit to this one
+                            if(count($keyMatches) == 0) {
+                                $withinLimit = true;
+                            } else {
+                                // check lowest match if higher match found
+                                if($keyMatches[$lowestMatch]['percentage'] < $perc) {
+                                    // replace if at limit
+                                    if(count($keyMatches) >= $limitMatches) {
+                                        unset($keyMatches[$lowestMatch]);
+                                    }
+                                    $withinLimit = true;
+                                }
+                            }
+                        }
+
+                        if ($withinRange || $withinLimit) {
+                            // Add as a match
+                            $keyMatches[$matchSpelling] = [
+                                'similarity' => $similarity,
+                                'percentage' => $perc,
+                                'surname' => $matchSurname,
+                            ];
+                        }
+
+                        $lowestMatch = $findLowest($keyMatches);
+                    }
+                    // Either add matches or unset primary
+                    if (count($keyMatches) >= 1) {
+                        // If any alts, store
+                        $matches[$matchKey][$primarySpelling] = $keyMatches;
+                    } else {
+                        if ($matchKey == 'primary' && !$showNoMatches) {
+                            // Else, unset primary
+                            unset($primarySurnames[$primarySpelling]);
+                        }
+                    }
                 }
             }
 
@@ -251,7 +363,9 @@ class FileImportController extends Controller
             $closedGroups = [];
             $closedGroupDups = [];
             $openMatches = [];
-            foreach ($matches as $primarySpelling => $primaryMatches) {
+
+            // Sort through matches
+            foreach ($matches['primary'] as $primarySpelling => $primaryMatches) {
                 // Check if spelling has already been processed
                 if (in_array($primarySpelling, $closedGroups)
                     || in_array($primarySpelling, $closedGroupDups)
@@ -268,9 +382,9 @@ class FileImportController extends Controller
                 // Check if all matches have same match group
                 foreach ($primaryMatchSpellings as $matchSpelling) {
                     // If match in the list of matches
-                    if (array_key_exists($matchSpelling, $matches)) {
+                    if (array_key_exists($matchSpelling, $matches['primary'])) {
                         // Get the match's matches
-                        $matchMatchSpellings = array_keys($matches[$matchSpelling]);
+                        $matchMatchSpellings = array_keys($matches['primary'][$matchSpelling]);
                         $subGroup = array_merge([$matchSpelling], $matchMatchSpellings);
 
                         // Check if matches are the same
@@ -296,9 +410,29 @@ class FileImportController extends Controller
                 'file' => $file,
                 'stepId' => $stepId,
                 'primarySurnames' => $primarySurnames,
+                'matchSurnames' => $matchSurnames,
                 'matches' => $matches,
                 'closedGroups' => $closedGroups,
                 'closedGroupDups' => $closedGroupDups,
+                // Filters
+                'filters' => [
+                    'groupingStatus' => $groupingStatus,
+                    'showNoMatches' => $showNoMatches,
+                    'includeAlts' => $includeAlts,
+                    'limitMatches' => $limitMatches,
+                    'simValueMin' => $simValueMin,
+                    'simValueMax' => $simValueMax,
+                    'simPercMin' => $simPercMin,
+                    'simPercMax' => $simPercMax,
+                    'primaryConnectionType' => $primaryConnectionType,
+                    'primaryConnectionsMin' => $primaryConnectionsMin,
+                    'primaryConnectionsMax' => $primaryConnectionsMax,
+                    'primaryConnectionsMaxRange' => $primaryConnectionsMaxRange,
+                    'matchConnectionType' => $matchConnectionType,
+                    'matchConnectionsMin' => $matchConnectionsMin,
+                    'matchConnectionsMax' => $matchConnectionsMax,
+                    'matchConnectionsMaxRange' => $matchConnectionsMaxRange,
+                ],
             ]);
         }
 
@@ -317,10 +451,12 @@ class FileImportController extends Controller
             ], 422);
         }
 
-        // Validate the incoming step/action fields.
+        // Validate the incoming step/action fields (step 3 has its own action and ids).
         $rules = [
-            'action' => ['required', 'in:import_all_surnames,reduce_duplicates'],
-            'step' => ['required', 'integer', 'min:1', 'max:2'],
+            'action' => ['required', 'in:import_all_surnames,reduce_duplicates,apply_alt_surname'],
+            'step' => ['required', 'integer', 'min:1', 'max:3'],
+            'surname_id' => ['required_if:action,apply_alt_surname', 'integer', 'exists:surnames,id'],
+            'canonical_surname_id' => ['required_if:action,apply_alt_surname', 'integer', 'different:surname_id', 'exists:surnames,id'],
         ];
         $validator = Validator::make($request->all(), $rules);
         if ($validator->fails()) {
@@ -414,11 +550,6 @@ class FileImportController extends Controller
                 }
             }
 
-            Log::debug('con', [
-                'primarySurnames' => count($primarySurnames),
-                'altSurnames' => count($altSurnames),
-            ]);
-
             // Save
             $touched = 0;
             $processed = 0;
@@ -438,8 +569,6 @@ class FileImportController extends Controller
                     continue;
                 }
 
-                Log::debug('new metaphone', ['surnames count' => count($surnames)]);
-
                 // Primary for this metaphone
                 $metaphonePrimary = null;
 
@@ -453,8 +582,6 @@ class FileImportController extends Controller
 
                 // If more than one primary with alts, skip auto-match
                 if (count($primariesWithAlts) > 1) {
-                    Log::debug('more than 1 primary with alts');
-
                     continue;
                 }
                 // If only 1 primary with alt, mark as primary
@@ -469,8 +596,6 @@ class FileImportController extends Controller
                     }
                 }
 
-                Log::debug('primary surname', ['metaphonePrimary' => $metaphonePrimary]);
-
                 // Update remaining as alts
                 foreach ($surnames as $surname) {
                     // Skip primary surname
@@ -479,7 +604,6 @@ class FileImportController extends Controller
                     }
                     $s = Surname::find($surname->id);
                     if ($s) {
-                        Log::debug('alt surname', ['s' => $s]);
                         // Update alts
                         $s->update([
                             'canonical_surname_id' => $metaphonePrimary->id,
@@ -512,27 +636,58 @@ class FileImportController extends Controller
 
             return response()->json($response);
         }
+        // Step 3: apply one queued surname -> canonical alt change.
+        if ($stepId == 3 && $validated['action'] == 'apply_alt_surname') {
+            $surname = Surname::find((int) $validated['surname_id']);
+            $canonical = Surname::find((int) $validated['canonical_surname_id']);
+
+            // Guard against missing records (validation also checks existence).
+            if ($surname === null || $canonical === null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The surname or canonical surname was not found.',
+                ], 422);
+            }
+
+            // A surname cannot be an alt of itself.
+            if ($surname->id === $canonical->id) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'A surname cannot be an alternative spelling of itself.',
+                ], 422);
+            }
+
+            // The chosen canonical must be a primary surname (not already an alt).
+            if ($canonical->canonical_surname_id !== null) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'The canonical surname must be a primary surname (not an alt).',
+                ], 422);
+            }
+
+            // Reuse existing import/update logic so connection and alt-reparenting rules stay consistent.
+            $importer = new SurnameImportService;
+            $importRes = $importer->import([$surname->surname], $canonical, $file, 'manual');
+
+            // The service returns a string message on failure.
+            if (is_string($importRes)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $importRes,
+                ], 422);
+            }
+
+            return response()->json([
+                'status' => 'done',
+                'message' => "Set {$surname->surname} (ID {$surname->id}) as an alt of {$canonical->surname} (ID {$canonical->id}).",
+            ]);
+        }
+
         // End of step-by-step
 
         return response()->json([
             'status' => 'error',
             'message' => 'Invalid action.',
         ], 422);
-    }
-
-    public function families(Request $request, string $fileUploadId): View|RedirectResponse
-    {
-        $file = FileUpload::findValid($fileUploadId);
-        if (is_string($file)) {
-            return redirect()->route('file_imports.index')->with('error', $file);
-        }
-
-        // Get all possible family connections from the file_rows
-
-        // surnames
-
-        return view('file_imports.families', [
-            'file' => $file,
-        ]);
     }
 }

@@ -13,10 +13,12 @@
         <a href="{{ route('surnames.index_letter') }}">Letter</a>
     </div>
 
+    <p>Total Primary: {{ count($dataTable) }}</p>
+
     @include('partials.table', [
         'tableColumns' => $tableColumns,
         'tableData' => $dataTable,
-        'dataTree' => true
+        'dataTree' => 1
     ])
 
 </div>

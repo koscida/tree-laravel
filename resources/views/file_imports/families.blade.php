@@ -4,16 +4,24 @@
 
 @section('content')
     <div class="container-fluid py-3">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item">
-                    <a href="{{ route('file_imports.index') }}">File Imports</a>
-                </li>
-                <li class="breadcrumb-item">
-                    <a href="{{ route('file_imports.show', [ 'fileUploadId' => $file->id ]) }}">{{ $file->filename }}</a>
-                </li>
-                <li class="breadcrumb-item active" aria-current="page">Import Family</li>
-            </ol>
+        <nav aria-label="breadcrumb" class="row">
+            <div class="col-md-6">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item">
+                        <a href="{{ route('file_imports.index') }}">File Imports</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a href="{{ route('file_imports.show', [ 'fileUploadId' => $file->id ]) }}">{{ $file->filename }}</a>
+                    </li>
+                    <li class="breadcrumb-item active" aria-current="page">Import Family</li>
+                </ol>
+            </div>
+            <div class="col-md-6">
+                @include('file_imports.partials.import_families_steps', [
+                    'file' => $file,
+                    'stepId' => 0
+                ])
+            </div>
         </nav>
 
         <h1 class="h3 mb-4">Import Family</h1>

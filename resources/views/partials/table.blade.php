@@ -16,6 +16,11 @@
     <div>{{ $tableError }}</div>
 @else
     <table id="{{  $tableId }}"></table>
+    <style>
+        .tabulator-row .tabulator-cell {
+            overflow: visible;
+        }
+    </style>
 @endif
 
 @push('scripts')
@@ -34,7 +39,7 @@
         var tableData = {!! json_encode($tableData) !!};
 
         var groupBy = '{!! isset($groupBy) ? $groupBy : '' !!}';
-        var dataTree = '{!! isset($dataTree) ? $dataTree : 'false' !!}' == 'true';
+        var dataTree = '{!! isset($dataTree) ? $dataTree : 0 !!}' == 1 || '{!! isset($dataTree) ? $dataTree : "false" !!}' == 'true';
 
         // Build the table options
         var tableOptions = {

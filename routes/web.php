@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FileImportController;
+use App\Http\Controllers\FileImportFamiliesController;
 use App\Http\Controllers\FileMappingController;
 use App\Http\Controllers\FileRowController;
 use App\Http\Controllers\FileUploadController;
@@ -30,7 +31,9 @@ Route::get('/file_imports/{fileUploadId}/surnames', [FileImportController::class
 Route::post('/file_imports/{fileUploadId}/surnames/steps/store', [FileImportController::class, 'storeSurnamesStep'])->name('file_imports.store_surnames_steps');
 Route::get('/file_imports/{fileUploadId}/surnames/steps/{stepId}', [FileImportController::class, 'surnamesStep'])->name('file_imports.surnames_steps');
 // Families
-Route::get('/file_imports/{fileUploadId}/families', [FileImportController::class, 'families'])->name('file_imports.families');
+Route::get('/file_imports/{fileUploadId}/families', [FileImportFamiliesController::class, 'index'])->name('file_imports.families');
+Route::post('/file_imports/{fileUploadId}/families/steps/store', [FileImportFamiliesController::class, 'storeStep'])->name('file_imports.store_families_steps');
+Route::get('/file_imports/{fileUploadId}/families/steps/{stepId}', [FileImportFamiliesController::class, 'indexStep'])->name('file_imports.families_steps');
 
 // File Settings
 Route::get('/file_settings', [SettingsController::class, 'index'])->name('file_settings.index');

@@ -17,27 +17,15 @@ class SurnamesController extends Controller
 {
     public function index(): View
     {
-        $surnameCandidates = SurnameImportService::getSurnameCandidates(
-            FileUpload::parsedFiles(),
-            null
-        );
         $importedSurnames = SurnameImportService::getSurnameImports(
             FileUpload::parsedFiles(),
             null
         );
 
         // Transform data
-        function transform(mixed $import)
-        {
-            // Transform to array
-            $surname = $import->toArray();
-
-            // Return
-            return $surname;
-        }
         $surnames = [];
-        foreach ($importedSurnames as $importedSurname) {
-            $surnames[] = transform($importedSurname);
+        foreach ($importedSurnames as $surname) {
+            $surnames[] = is_array($surname) ? $surname : $surname->toArray();
         }
 
         // Store by tree
@@ -45,21 +33,26 @@ class SurnamesController extends Controller
         foreach ($surnames as $surname) {
             // Store primary
             if ($surname['canonical_surname_id'] == null) {
-                $dataTable[$surname['id']] = [...$surname, '_children' => []];
+                $dataTable[$surname['id']] = $surname;
+                $dataTable[$surname['id']]['actions'] = view('surnames.partials.actions', [
+                    'surname' => $surname,
+                    'redirect' => 'surnames.index',
+                ])->render();
             }
         }
         foreach ($surnames as $surname) {
             // Store secondary
             if ($surname['canonical_surname_id'] != null) {
-                $dataTable[$surname['canonical_surname_id']]['_children'][] = $surname;
-            }
-        }
+                if (! array_key_exists('_children', $dataTable[$surname['canonical_surname_id']])) {
+                    $dataTable[$surname['canonical_surname_id']]['_children'] = [];
+                }
 
-        // Add children counts
-        foreach ($dataTable as $rowId => $row) {
-            $dataTable[$rowId]['alt'] = count($row['_children']);
-            foreach ($row['_children'] as $childId => $child) {
-                $dataTable[$rowId]['_children'][$childId]['alt'] = $row['surname'];
+                $surname['actions'] = view('surnames.partials.actions', [
+                    'surname' => $surname,
+                    'redirect' => 'surnames.index',
+                ])->render();
+
+                $dataTable[$surname['canonical_surname_id']]['_children'][] = $surname;
             }
         }
 
@@ -85,8 +78,17 @@ class SurnamesController extends Controller
                 'field' => 'soundex',
             ],
             [
-                'title' => 'Alt',
-                'field' => 'alt',
+                'title' => 'Connections',
+                'field' => 'connection_count',
+            ],
+            [
+                'title' => 'Total Connections',
+                'field' => 'total_connection_count',
+            ],
+            [
+                'title' => 'Actions',
+                'field' => 'actions',
+                'formatter' => 'html',
             ],
         ];
 
